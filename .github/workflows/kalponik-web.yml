@@ -5,7 +5,7 @@
 # ghcr.io/asefhossainkhan/kalponik-web:latest (private package; the server is
 # logged in to ghcr.io with a read-only token) and Komodo redeploys it.
 #
-# Runs on a push to main that can change the web app (Android-only and docs
+# Runs on a push to main that can change the web app (Android/Rust-only and docs
 # changes are skipped to save Actions minutes), or by hand from the Actions tab.
 # Tags: <yyyymmdd>-<sha9> (same shape as build-web-image.sh) and latest.
 
@@ -16,7 +16,8 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - 'apps/kalponik-app/src-tauri/**'
+      - 'apps/kalponik-app/src-tauri/gen/**'
+      - 'apps/kalponik-app/src-tauri/src/**'
       - 'docs/**'
       - '**/*.md'
       - '.github/workflows/kalponik-android.yml'
@@ -39,10 +40,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Only the submodules the web build needs: foliate-js + simplecc-wasm (the
-      # Dockerfile checks these) and js-mdict (tsconfig maps `js-mdict` to its src).
+      # Only the submodules the web build needs: the ones apps/kalponik-app/tsconfig.json
+      # "paths" point into (foliate-js, simplecc-wasm, js-mdict, tauri-plugin-turso).
+      # Add any new one there here too, or the build fails with "Module not found".
       - name: Init web submodules
-        run: git submodule update --init --depth 1 packages/foliate-js packages/simplecc-wasm packages/js-mdict
+        run: >-
+          git submodule update --init --depth 1
+          packages/foliate-js packages/simplecc-wasm packages/js-mdict
+          apps/kalponik-app/src-tauri/plugins/tauri-plugin-turso
 
       - name: Tag
         id: tag
