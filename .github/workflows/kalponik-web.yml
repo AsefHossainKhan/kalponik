@@ -39,9 +39,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Only the two submodules the web build needs (the Dockerfile checks for them).
+      # Only the submodules the web build needs: foliate-js + simplecc-wasm (the
+      # Dockerfile checks these) and js-mdict (tsconfig maps `js-mdict` to its src).
       - name: Init web submodules
-        run: git submodule update --init --depth 1 packages/foliate-js packages/simplecc-wasm
+        run: git submodule update --init --depth 1 packages/foliate-js packages/simplecc-wasm packages/js-mdict
 
       - name: Tag
         id: tag
