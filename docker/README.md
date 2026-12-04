@@ -53,12 +53,10 @@ this pulls `${KALPONIK_IMAGE}` (default: `ghcr.io/readest/readest:latest`) inste
 the web client now reads `SUPABASE_PUBLIC_URL`, `SUPABASE_ANON_KEY`, `API_BASE_URL`, `OBJECT_STORAGE_TYPE`, `SELF_HOSTED`, `STORAGE_FIXED_QUOTA`, and `TRANSLATION_FIXED_QUOTA` from runtime
 container env, so custom self-hosted values work with pulled images.
 
-`SELF_HOSTED` unlocks every premium feature — third-party cloud sync (WebDAV,
-Google Drive, S3, OneDrive), offline Read Aloud downloads, Send to Kalponik —
-with or without a signed-in user. the image defaults it to `true`, so a pulled
-image is unlocked even if your `compose.yaml` predates the variable. set
-`SELF_HOSTED=false` in `docker/.env` only if you run a hosted service that sells
-the plans.
+Kalponik has no paid plans: every feature is open to every account.
+`SELF_HOSTED` (default `true`) only lets the web app add OPDS catalogs on LAN
+addresses. `STORAGE_FIXED_QUOTA` and `TRANSLATION_FIXED_QUOTA` set one storage
+limit and one daily translation limit for every account.
 
 if you prefer Docker Hub, set `KALPONIK_IMAGE` in `docker/.env`, for example:
 

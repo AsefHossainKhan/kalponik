@@ -24,7 +24,7 @@ const ENDED_ERRORS: Record<string, [string, number]> = {
 export async function GET(request: NextRequest, { params }: RouteParams) {
   const gate = await gateKalponikVoice(request);
   if (!gate.ok) return gate.response;
-  const { user, plan, service } = gate.ctx;
+  const { user, service } = gate.ctx;
   const { id } = await params;
   if (!JOB_ID.test(id)) return errorResponse('INVALID_INPUT', 400);
 
@@ -48,7 +48,6 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     const segments = result.body.trimEnd().split('\n').length - 1;
     runAfterResponse(
       UsageStatsManager.trackUsage(user.id, USAGE_TYPES.TTS_CHARS, result.charged, {
-        plan,
         lane: 'download',
         segments,
       }).catch((error) => console.error(`Kalponik Voice usage charge failed (job: ${id}):`, error)),

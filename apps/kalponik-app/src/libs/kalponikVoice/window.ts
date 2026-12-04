@@ -1,7 +1,6 @@
-import type { UserPlan } from '@/types/quota';
 import type { TTSLane } from '@/services/tts/providers/types';
 import { KALPONIK_VOICE_PREVIEW_MAX_CHARS } from '@/services/constants';
-import { type CatalogVoice, ENGINE_MIN_PLAN, findVoice, isVoiceInPlan } from './catalog';
+import { type CatalogVoice, findVoice, isVoiceOffered } from './catalog';
 
 // A window of sentences as the app sends it, shared by the stream route
 // (listening, voice previews) and the jobs route (downloads).
@@ -62,20 +61,16 @@ export const parseWindow = (body: unknown): WindowRequest | null => {
   return { clientId: client, lane, lang: lang.slice(0, 35), segments: clean };
 };
 
-// The engines the window needs, or the flat error code that refuses it. A
-// preview may use any voice some plan offers, whatever the reader's plan.
+// The engines the window needs, or the flat error code that refuses it. Only
+// offered voices may be used.
 export const checkVoices = (
   catalog: CatalogVoice[],
-  plan: UserPlan,
   segments: Segment[],
-  preview = false,
-): { engines: string[] } | { error: 'UNKNOWN_VOICE' | 'VOICE_TIER_REQUIRED'; status: number } => {
+): { engines: string[] } | { error: 'UNKNOWN_VOICE'; status: number } => {
   const engines = new Set<string>();
   for (const segment of segments) {
     const voice = findVoice(catalog, segment.voice);
-    if (!voice) return { error: 'UNKNOWN_VOICE', status: 400 };
-    const allowed = preview ? !!ENGINE_MIN_PLAN[voice.engine] : isVoiceInPlan(voice, plan);
-    if (!allowed) return { error: 'VOICE_TIER_REQUIRED', status: 403 };
+    if (!voice || !isVoiceOffered(voice)) return { error: 'UNKNOWN_VOICE', status: 400 };
     engines.add(voice.engine);
   }
   return { engines: [...engines] };

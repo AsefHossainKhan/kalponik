@@ -2,7 +2,6 @@ import type { EnvConfigType } from '@/services/environment';
 import type { ABSServer } from '@/types/audiobookshelf';
 import type { OPDSCatalog } from '@/types/opds';
 import type { KOSyncStrategy, SystemSettings } from '@/types/settings';
-import type { UserPlan } from '@/types/quota';
 import { getAPIBaseUrl, isTauriAppPlatform } from '@/services/environment';
 import { createAbsClient } from '@/services/audiobookshelf/createClient';
 import { BookOrbitClient } from '@/services/bookorbit/BookOrbitClient';
@@ -56,7 +55,6 @@ export interface FlowConnector {
 export interface ConnectorContext {
   settings: SystemSettings;
   signedIn: boolean;
-  plan?: UserPlan;
   envConfig: EnvConfigType;
   absServers: ABSServer[];
   opdsCatalogs: OPDSCatalog[];
@@ -186,7 +184,7 @@ const readingConnectors = ({ settings, envConfig }: ConnectorContext): FlowConne
   return connectors;
 };
 
-const cloudConnectors = ({ settings, signedIn, plan }: ConnectorContext): FlowConnector[] => {
+const cloudConnectors = ({ settings, signedIn }: ConnectorContext): FlowConnector[] => {
   const connectors: FlowConnector[] = [];
   if (signedIn && isKalponikCloudEnabled(settings)) {
     const kinds: FlowKind[] = [
@@ -207,7 +205,7 @@ const cloudConnectors = ({ settings, signedIn, plan }: ConnectorContext): FlowCo
     });
   }
   // Web Google Drive can't run once its token is gone, but it's still set up.
-  const backends = getActiveFileSyncBackends(settings, plan).filter(
+  const backends = getActiveFileSyncBackends(settings).filter(
     (kind) => kind === 'gdrive' || canBackendRun(kind),
   );
   for (const kind of backends) {

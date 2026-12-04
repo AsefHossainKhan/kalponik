@@ -2,11 +2,7 @@ import crypto from 'crypto';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { corsAllMethods, runMiddleware } from '@/utils/cors';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import {
-  getDailyTranslationPlanData,
-  getSubscriptionPlan,
-  validateUserAndToken,
-} from '@/utils/access';
+import { getTranslationQuota, validateUserAndToken } from '@/utils/access';
 import { ErrorCodes } from '@/services/translators';
 import { UsageStatsManager } from '@/utils/usage';
 
@@ -42,8 +38,8 @@ const generateCacheKey = (text: string, sourceLang: string, targetLang: string):
   return `tr:${hash}`;
 };
 
-const checkDailyUsage = async (userId: string, token: string, chars: number) => {
-  const { quota: dailyQuota } = getDailyTranslationPlanData(token);
+const checkDailyUsage = async (userId: string, chars: number) => {
+  const dailyQuota = getTranslationQuota();
   const dailyUsage = await UsageStatsManager.getCurrentUsage(userId, 'translation_chars', 'daily');
 
   if (dailyQuota <= dailyUsage + chars) {
@@ -60,13 +56,11 @@ const updateDailyUsage = async (
   if (!userId || !token) return 0;
 
   try {
-    const userPlan = getSubscriptionPlan(token);
     const newUsage = await UsageStatsManager.trackUsage(
       userId,
       'translation_chars',
       incrementUsage,
       {
-        plan_type: userPlan,
         source: 'deepl_api',
       },
     );
@@ -99,12 +93,8 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   const deepFreeApiUrl = DEEPL_FREE_API || DEFAULT_DEEPL_FREE_API;
   const deeplProApiUrl = DEEPL_PRO_API || DEFAULT_DEEPL_PRO_API;
 
-  let deeplApiUrl = deepFreeApiUrl;
-  let userPlan = 'free';
-  if (user && token) {
-    userPlan = getSubscriptionPlan(token);
-    if (userPlan === 'pro') deeplApiUrl = deeplProApiUrl;
-  }
+  // A DeepL Pro key, when the operator set one, serves everyone.
+  const deeplApiUrl = process.env['DEEPL_PRO_API_KEYS'] ? deeplProApiUrl : deepFreeApiUrl;
   const deeplAuthKey =
     deeplApiUrl === deeplProApiUrl
       ? getDeepLAPIKey(process.env['DEEPL_PRO_API_KEYS'])
@@ -149,7 +139,7 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     );
     if (uncachedChars > 0) {
       if (!user || !token) return res.status(401).json({ error: ErrorCodes.UNAUTHORIZED });
-      await checkDailyUsage(user.id, token, uncachedChars);
+      await checkDailyUsage(user.id, uncachedChars);
     }
 
     const translations = await Promise.all(

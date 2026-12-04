@@ -74,24 +74,27 @@ describe('getCatalog', () => {
   });
 });
 
-describe('plan filtering', () => {
-  it('gives Plus Kokoro, Pro Kokoro and OmniVoice, others nothing', async () => {
-    // Qwen3 voices are blocked for every plan, even though the catalog lists them.
-    const { voicesForPlan } = await load();
-    expect(voicesForPlan(CATALOG, 'plus')).toEqual([
-      { id: 'kokoro:af_heart', name: 'Heart', lang: 'en-US', tier: 'plus', gender: 'female' },
+describe('offered voices', () => {
+  it('offers Kokoro and OmniVoice voices to everyone, never Qwen3', async () => {
+    // Qwen3 voices stay blocked, even though the catalog lists them.
+    const { offeredVoices } = await load();
+    expect(offeredVoices(CATALOG)).toEqual([
+      { id: 'kokoro:af_heart', name: 'Heart', lang: 'en-US', gender: 'female' },
+      { id: 'omnivoice:clara', name: 'Clara', lang: 'en-US' },
     ]);
-    expect(voicesForPlan(CATALOG, 'pro')).toEqual([
-      { id: 'kokoro:af_heart', name: 'Heart', lang: 'en-US', tier: 'plus', gender: 'female' },
-      { id: 'omnivoice:clara', name: 'Clara', lang: 'en-US', tier: 'pro' },
-    ]);
-    expect(voicesForPlan(CATALOG, 'free')).toEqual([]);
-    expect(voicesForPlan(CATALOG, 'purchase')).toEqual([]);
   });
 
-  it('hides engines without a configured minimum plan (fail closed)', async () => {
-    const { isVoiceInPlan } = await load();
-    expect(isVoiceInPlan(CATALOG[2]!, 'pro')).toBe(false);
+  it('hides engines not on the offered list (fail closed)', async () => {
+    const { isVoiceOffered } = await load();
+    expect(isVoiceOffered(CATALOG[0]!)).toBe(true);
+    expect(isVoiceOffered(CATALOG[1]!)).toBe(false);
+    expect(isVoiceOffered(CATALOG[2]!)).toBe(false);
+  });
+
+  it('lists a multilingual voice once per language', async () => {
+    const { offeredVoices } = await load();
+    const multi = { id: 'omnivoice:m', engine: 'omnivoice', name: 'M', langs: ['en-US', 'de-DE'] };
+    expect(offeredVoices([multi]).map((v) => v.lang)).toEqual(['en-US', 'de-DE']);
   });
 
   it("states each voice's gender: the catalog's, else the one a Kokoro id spells", async () => {

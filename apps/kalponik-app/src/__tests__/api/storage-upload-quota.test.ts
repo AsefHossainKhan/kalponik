@@ -12,7 +12,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 const validateUserAndTokenMock = vi.fn();
 const getUploadSignedUrlMock = vi.fn();
 const getDownloadSignedUrlMock = vi.fn();
-const getStoragePlanDataMock = vi.fn();
+const getStorageQuotaDataMock = vi.fn();
 
 vi.mock('@/utils/cors', () => ({
   corsAllMethods: {},
@@ -20,7 +20,7 @@ vi.mock('@/utils/cors', () => ({
 }));
 vi.mock('@/utils/access', () => ({
   validateUserAndToken: (...a: unknown[]) => validateUserAndTokenMock(...a),
-  getStoragePlanData: (...a: unknown[]) => getStoragePlanDataMock(...a),
+  getStorageQuotaData: (...a: unknown[]) => getStorageQuotaDataMock(...a),
   STORAGE_QUOTA_GRACE_BYTES: 1000,
 }));
 vi.mock('@/utils/object', async (orig) => {
@@ -141,7 +141,7 @@ beforeEach(() => {
   getUploadSignedUrlMock.mockReset().mockResolvedValue('https://r2/upload');
   getDownloadSignedUrlMock.mockReset().mockResolvedValue('https://r2/download');
   // A stale snapshot: the token claims the account is empty.
-  getStoragePlanDataMock.mockReset().mockReturnValue({ usage: 0, quota: QUOTA });
+  getStorageQuotaDataMock.mockReset().mockReturnValue({ usage: 0, quota: QUOTA });
 });
 
 describe('POST /api/storage/upload — quota', () => {
@@ -227,7 +227,7 @@ describe('POST /api/storage/upload — quota', () => {
     '42P01',
   ])('falls back to the token claim plus the new file without a plans row (%s)', async (code) => {
     db.planError = { code, message: 'no plan' };
-    getStoragePlanDataMock.mockReturnValue({ usage: QUOTA - 5 * MB, quota: QUOTA });
+    getStorageQuotaDataMock.mockReturnValue({ usage: QUOTA - 5 * MB, quota: QUOTA });
 
     const res = await post({ fileName: 'Kalponik/Books/hash.epub', fileSize: 10 * MB });
 

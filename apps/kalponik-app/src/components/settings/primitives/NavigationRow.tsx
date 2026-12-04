@@ -10,7 +10,7 @@ interface NavigationRowProps {
   title: string;
   /** Secondary line under the title (e.g. "Connected as user@host"). */
   status?: string;
-  /** Short tag before the chevron (e.g. "Premium"). */
+  /** Short tag before the chevron. */
   badge?: string;
   onClick: () => void;
   disabled?: boolean;

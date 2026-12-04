@@ -1,14 +1,6 @@
 // @vitest-environment node
-import { describe, test, expect, beforeEach, vi } from 'vitest';
+import { describe, test, expect } from 'vitest';
 import type { SystemSettings } from '@/types/settings';
-
-vi.mock('@/utils/access', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/utils/access')>();
-  return {
-    ...actual,
-    isCloudSyncAllowed: vi.fn(actual.isCloudSyncAllowed),
-  };
-});
 
 import {
   applySyncBooksAutoEnable,
@@ -20,11 +12,8 @@ import {
   isKalponikCloudEnabled,
   isKalponikCloudStorageActive,
   resolveCloudSyncGate,
-  setCachedCustomizationPurchased,
-  setCachedUserPlan,
   settingsKeyForBackend,
 } from '@/services/sync/cloudSyncProvider';
-import { isCloudSyncAllowed } from '@/utils/access';
 
 const makeSettings = (overrides: Partial<SystemSettings> = {}): SystemSettings =>
   ({
@@ -35,56 +24,15 @@ const makeSettings = (overrides: Partial<SystemSettings> = {}): SystemSettings =
 
 const s = (partial: Partial<SystemSettings>): SystemSettings => partial as SystemSettings;
 
-beforeEach(() => {
-  vi.mocked(isCloudSyncAllowed).mockReturnValue(true);
-  setCachedUserPlan('free');
-});
-
 describe('resolveCloudSyncGate', () => {
-  test('kalponik is never paused, even when cloud sync is disallowed', () => {
-    vi.mocked(isCloudSyncAllowed).mockReturnValue(false);
-    expect(resolveCloudSyncGate(makeSettings(), 'free')).toEqual({
-      kalponik: true,
-      backends: [],
-      paused: false,
-    });
+  test('kalponik alone by default', () => {
+    expect(resolveCloudSyncGate(makeSettings())).toEqual({ kalponik: true, backends: [] });
   });
 
-  test('third-party provider stays enabled but paused when disallowed (no silent kalponik fallback)', () => {
-    vi.mocked(isCloudSyncAllowed).mockReturnValue(false);
+  test('an enabled third-party provider runs for every account', () => {
     const settings = makeSettings({ webdav: { enabled: true } } as Partial<SystemSettings>);
-    expect(resolveCloudSyncGate(settings, 'free')).toEqual({
-      kalponik: false,
-      backends: ['webdav'],
-      paused: true,
-    });
-  });
-
-  test('third-party provider is active when allowed', () => {
-    const settings = makeSettings({ googleDrive: { enabled: true } } as Partial<SystemSettings>);
-    expect(resolveCloudSyncGate(settings, 'plus')).toEqual({
-      kalponik: false,
-      backends: ['gdrive'],
-      paused: false,
-    });
-  });
-
-  test('falls back to the cached user plan when no plan argument is given', () => {
-    vi.mocked(isCloudSyncAllowed).mockImplementation((plan) => plan !== 'free');
-    const settings = makeSettings({ webdav: { enabled: true } } as Partial<SystemSettings>);
-
-    setCachedUserPlan('free');
-    expect(resolveCloudSyncGate(settings).paused).toBe(true);
-
-    setCachedUserPlan('pro');
-    expect(resolveCloudSyncGate(settings).paused).toBe(false);
-  });
-
-  test('undefined cached plan is treated as free', () => {
-    vi.mocked(isCloudSyncAllowed).mockImplementation((plan) => plan !== 'free');
-    const settings = makeSettings({ webdav: { enabled: true } } as Partial<SystemSettings>);
-    setCachedUserPlan(undefined);
-    expect(resolveCloudSyncGate(settings).paused).toBe(true);
+    expect(resolveCloudSyncGate(settings)).toEqual({ kalponik: false, backends: ['webdav'] });
+    expect(getActiveFileSyncBackends(settings)).toEqual(['webdav']);
   });
 });
 
@@ -137,12 +85,6 @@ describe('isKalponikCloudStorageActive', () => {
   test('false when a third-party provider is selected', () => {
     const settings = makeSettings({ webdav: { enabled: true } } as Partial<SystemSettings>);
     expect(isKalponikCloudStorageActive(settings)).toBe(false);
-  });
-
-  test('false while paused: uploads must not silently resume to Kalponik Cloud', () => {
-    vi.mocked(isCloudSyncAllowed).mockReturnValue(false);
-    const settings = makeSettings({ googleDrive: { enabled: true } } as Partial<SystemSettings>);
-    expect(isKalponikCloudStorageActive(settings, 'free')).toBe(false);
   });
 });
 
@@ -239,23 +181,20 @@ describe('resolveCloudSyncGate (kalponik + backends together)', () => {
       kalponikCloud: { enabled: true },
       googleDrive: { enabled: true } as never,
     });
-    const gate = resolveCloudSyncGate(settings, 'pro');
-    expect(gate).toEqual({ kalponik: true, backends: ['gdrive'], paused: false });
+    const gate = resolveCloudSyncGate(settings);
+    expect(gate).toEqual({ kalponik: true, backends: ['gdrive'] });
   });
 
-  test('pauses every backend at once on a plan without cloud sync', () => {
-    vi.mocked(isCloudSyncAllowed).mockReturnValue(false);
+  test('runs every enabled backend at once', () => {
     const settings = s({
       kalponikCloud: { enabled: true },
       googleDrive: { enabled: true } as never,
       webdav: { enabled: true } as never,
     });
-    const gate = resolveCloudSyncGate(settings, 'free');
-    // Kalponik Cloud keeps running because the user asked for it, not as a fallback.
+    const gate = resolveCloudSyncGate(settings);
     expect(gate.kalponik).toBe(true);
     expect(gate.backends).toEqual(['webdav', 'gdrive']);
-    expect(gate.paused).toBe(true);
-    expect(getActiveFileSyncBackends(settings, 'free')).toEqual([]);
+    expect(getActiveFileSyncBackends(settings)).toEqual(['webdav', 'gdrive']);
   });
 });
 
@@ -295,25 +234,5 @@ describe('icloud backend kind', () => {
     const settings = s({ icloud: { enabled: true, syncBooks: false } } as never);
     expect(applySyncBooksAutoEnable(settings)).toBe(true);
     expect(settings.icloud?.syncBooks).toBe(true);
-  });
-});
-
-// The cache is read synchronously by non-React gates, so a signed-out session
-// must not keep the previous account's entitlement. `useQuotaStats` clears it
-// on logout; this pins the wiring that clear depends on.
-describe('resolveCloudSyncGate — cached customization entitlement', () => {
-  const webdavOn = () => makeSettings({ webdav: { enabled: true } } as Partial<SystemSettings>);
-
-  test('passes the cached unlock through to the gate', () => {
-    setCachedCustomizationPurchased(true);
-    resolveCloudSyncGate(webdavOn(), 'free');
-    expect(isCloudSyncAllowed).toHaveBeenCalledWith('free', true);
-  });
-
-  test('passes false once the cache is cleared on sign-out', () => {
-    setCachedCustomizationPurchased(true);
-    setCachedCustomizationPurchased(false);
-    resolveCloudSyncGate(webdavOn(), 'free');
-    expect(isCloudSyncAllowed).toHaveBeenCalledWith('free', false);
   });
 });

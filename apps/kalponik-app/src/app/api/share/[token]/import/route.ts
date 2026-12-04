@@ -4,7 +4,7 @@ import { copyObject, objectExists } from '@/utils/object';
 import { isBookDataFileKey } from '@/utils/bookDataKey';
 import {
   STORAGE_QUOTA_GRACE_BYTES,
-  getStoragePlanData,
+  getStorageQuotaData,
   validateUserAndToken,
 } from '@/utils/access';
 import { rejectionToHttp, resolveActiveShare } from '@/libs/shareServer';
@@ -71,7 +71,7 @@ export async function POST(request: Request, { params }: RouteParams) {
   // trigger on `files` has then counted it in `plans.storage_usage_bytes`
   // along with every upload committed before it. The token's usage claim is
   // frozen when the token is minted, so it is only the fallback.
-  const { usage: claimUsage, quota } = getStoragePlanData(jwt);
+  const { usage: claimUsage, quota } = getStorageQuotaData(jwt);
   const quotaExceeded = async () => {
     const { data: planRow, error: planError } = await supabase
       .from('plans')

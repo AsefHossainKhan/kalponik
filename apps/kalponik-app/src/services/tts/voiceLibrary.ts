@@ -25,15 +25,13 @@ export interface VoiceLibrary {
 export const loadVoiceLibrary = async ({
   appService,
   customServices,
-  customAllowed,
 }: {
   appService: AppService | null;
   customServices: () => CustomTTSService[];
-  customAllowed: boolean;
 }): Promise<VoiceLibrary> => {
   const edge = new EdgeSpeechProvider();
   const kalponik = new KalponikVoiceProvider();
-  const custom = new OpenAICompatibleSpeechProvider(customServices, async () => customAllowed);
+  const custom = new OpenAICompatibleSpeechProvider(customServices);
   const web = new WebSpeechClient();
   const native =
     appService?.isAndroidApp || appService?.isIOSApp || appService?.isLinuxApp

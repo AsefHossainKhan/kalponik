@@ -27,7 +27,6 @@ import { CachingProvider } from './providers/cache';
 import { KalponikVoiceProvider } from './providers/kalponik';
 import { OpenAICompatibleSpeechProvider } from './providers/openaiCompatible';
 import type { CustomTTSService } from '@/types/customTTS';
-import { getAccessToken, isCustomTTSAllowed } from '@/utils/access';
 import { SectionTimeline, TimelineSentence } from './SectionTimeline';
 import { estimateSentenceSeconds, hydrateProvisionalDurations } from './ttsDuration';
 import { DownloadableSentence, SectionEnumerator, TTSDownloader } from './TTSDownloader';
@@ -323,10 +322,7 @@ export class TTSController extends EventTarget {
       this,
       appService,
     );
-    const customProvider = new OpenAICompatibleSpeechProvider(
-      () => this.#customTTSServices(),
-      async () => isCustomTTSAllowed(await getAccessToken()),
-    );
+    const customProvider = new OpenAICompatibleSpeechProvider(() => this.#customTTSServices());
     this.ttsCustomClient = new BufferedTTSClient(
       cacheStore ? new CachingProvider(customProvider, cacheStore) : customProvider,
       this,
@@ -2353,14 +2349,14 @@ export class TTSController extends EventTarget {
     const ttsWebVoices = await this.ttsWebClient.getVoices(lang);
     const ttsEdgeVoices = await this.ttsEdgeClient.getVoices(lang);
     const ttsNativeVoices = (await this.ttsNativeClient?.getVoices(lang)) ?? [];
-    // Listed for every reader, the voices their plan lacks greyed out; hidden
+    // Listed for every reader, greyed out while the operator leaves them off; hidden
     // only when there is no catalog (kill switch, offline).
     const ttsKalponikVoices =
       (await this.ttsKalponikClient.getAllVoices()).length > 0
         ? (await this.ttsKalponikClient.getVoices(lang)).filter((group) => group.voices.length > 0)
         : [];
     // The picker is open: boot a GPU worker so the first window is warm, but
-    // only for a reader whose plan has a Kalponik voice to play.
+    // only when a Kalponik voice can play.
     if (ttsKalponikVoices.some((group) => group.voices.some((voice) => !voice.disabled))) {
       this.#kalponikProvider.warmup();
     }

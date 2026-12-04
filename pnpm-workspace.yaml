@@ -1,7 +1,6 @@
 packages:
   - apps/*
   - apps/kalponik-app/workers/send-email
-  - apps/kalponik-app/workers/iap-reconcile
   - apps/kalponik-app/extensions/*
   - packages/foliate-js
 

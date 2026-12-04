@@ -46,7 +46,6 @@ flowchart LR
     subgraph Cloud["External services"]
         Supabase["Supabase<br/>(auth + Postgres)"]
         S3["Object storage<br/>(S3 / R2)"]
-        Stripe["Stripe<br/>(billing)"]
         AI["AI providers<br/>(OpenAI / Ollama / ...)"]
         Trans["Translators<br/>(DeepL / Google / Azure / Yandex)"]
         Meta["Metadata providers<br/>(Google Books / Open Library)"]
@@ -55,7 +54,6 @@ flowchart LR
         Hardcover["Hardcover GraphQL"]
         Readwise["Readwise"]
         TTS["Edge TTS"]
-        IAP["Apple / Google IAP"]
     end
 
     Desktop --> Backend
@@ -68,13 +66,11 @@ flowchart LR
     PagesApi --> S3
     PagesApi --> Trans
     AppApi --> Supabase
-    AppApi --> Stripe
     AppApi --> AI
     AppApi --> Meta
     AppApi --> OPDS
     AppApi --> Hardcover
     AppApi --> TTS
-    AppApi --> IAP
 
     Web -.direct.-> Dict
     Desktop -.direct.-> Dict
@@ -259,7 +255,7 @@ offline route at `/offline`.
 
 The single most important abstraction in the codebase is
 `src/services/appService.ts`. Every piece of code that touches "the platform"
-(file system, native dialogs, shell open, native TTS, IAP, dir scanning,
+(file system, native dialogs, shell open, native TTS, dir scanning,
 deep links, etc.) goes through an `AppService` interface. There are three
 implementations:
 
@@ -342,13 +338,6 @@ metadata/search          -> metadata lookup (Google Books / Open Library)
 opds/proxy               -> CORS-friendly OPDS proxy
 tts/edge                 -> Edge TTS streaming
 hardcover/graphql        -> Hardcover GraphQL relay
-stripe/checkout          -> create checkout session
-stripe/portal            -> billing portal redirect
-stripe/plans             -> plan listing
-stripe/check             -> subscription state
-stripe/webhook           -> Stripe webhook handler
-google/iap-verify        -> Google Play IAP verification
-apple/iap-verify         -> App Store IAP verification
 share/*                  -> share-link landing + read-only render
 ```
 

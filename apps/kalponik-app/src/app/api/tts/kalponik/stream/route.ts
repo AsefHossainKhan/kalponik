@@ -40,20 +40,20 @@ export async function POST(request: NextRequest) {
   }
   const window: WindowRequest | null = parseWindow(input);
   // Read from the body itself, so an invalid preview is told INVALID_INPUT
-  // rather than PLAN_REQUIRED.
+  // rather than NOT_ENABLED.
   const preview = (input as { lane?: unknown } | null)?.lane === 'preview';
-  const gate = await gateKalponikVoice(request, { anyPlan: preview });
+  const gate = await gateKalponikVoice(request, { preview });
   if (!gate.ok) return gate.response;
-  const { user, plan, service, catalog } = gate.ctx;
+  const { user, service, catalog } = gate.ctx;
 
   if (!window) return errorResponse('INVALID_INPUT', 400);
   const { clientId, lane, lang, segments } = window;
 
-  const voices = checkVoices(catalog, plan, segments, preview);
+  const voices = checkVoices(catalog, segments);
   if ('error' in voices) return errorResponse(voices.error, voices.status);
   const quota = preview
-    ? Math.max(getTTSQuota(plan), KALPONIK_VOICE_PREVIEW_DAILY_CHARS)
-    : getTTSQuota(plan);
+    ? Math.max(getTTSQuota(), KALPONIK_VOICE_PREVIEW_DAILY_CHARS)
+    : getTTSQuota();
 
   // Every round trip before the window starts is heard as delay, so the
   // quota check and the slot run together. Check before starting; charge
@@ -119,7 +119,6 @@ export async function POST(request: NextRequest) {
     if (delivered === 0) return;
     try {
       await UsageStatsManager.trackUsage(user.id, USAGE_TYPES.TTS_CHARS, delivered, {
-        plan,
         lane,
         segments: segments.length,
       });

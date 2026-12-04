@@ -3,29 +3,21 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, screen } from '@testing-library/react';
 
 /**
- * The pairing opt-in on an incoming Nearby BookDrop request.
- *
- * The locked (no entitlement) variant must stay legible: daisyUI drops a
- * `disabled` box to `opacity: .2` on top of an already 20%-opacity border, so
- * marking it disabled made the control indistinguishable from the dialog
- * surface. The row itself is the control, so the box is decorative.
+ * The pairing opt-in on an incoming Nearby BookDrop request. Every account can
+ * pair a cert-verified sender; a cert-less one (spoofable fingerprint) is never
+ * offered the opt-in.
  */
 
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (s: string, o?: Record<string, unknown>) =>
     s.replace(/\{\{(\w+)\}\}/g, (_m, k) => String(o?.[k] ?? '')),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: {}, appService: { osPlatform: 'macos' } }),
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/store/themeStore', () => ({
   useThemeStore: () => ({ safeAreaInsets: { top: 0, bottom: 0, left: 0, right: 0 } }),
 }));
-
-const quota = { userProfilePlan: 'free' as string | undefined, customizationPurchased: false };
-vi.mock('@/hooks/useQuotaStats', () => ({ useQuotaStats: () => quota }));
 
 import ReceiveRequestDialog from '@/components/localsend/ReceiveRequestDialog';
 import en from '../../../../public/locales/en/translation.json';
@@ -44,35 +36,38 @@ const request = {
   ],
 };
 
-const renderDialog = () =>
+const renderDialog = (certVerified = true) =>
   render(
-    <ReceiveRequestDialog request={request as never} onAccept={vi.fn()} onDecline={vi.fn()} />,
+    <ReceiveRequestDialog
+      request={{ ...request, sender: { ...request.sender, certVerified } } as never}
+      onAccept={vi.fn()}
+      onDecline={vi.fn()}
+    />,
   );
 
-afterEach(() => {
-  cleanup();
-  quota.userProfilePlan = 'free';
-  quota.customizationPurchased = false;
-});
+afterEach(cleanup);
 
 describe('ReceiveRequestDialog pairing opt-in', () => {
   it('offers a single opt-in, with no separate "accept once" choice', () => {
-    quota.customizationPurchased = true;
     renderDialog();
     expect(screen.getByText('Always accept from Kalponik')).toBeTruthy();
     expect(screen.queryByText('Accept once')).toBeNull();
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
   });
 
-  it('keeps the locked box at full opacity rather than marking it disabled', () => {
+  it('offers the opt-in to every account, with no Premium badge', () => {
     renderDialog();
-    expect(screen.getByText('Premium')).toBeTruthy();
+    expect(screen.queryByText('Premium')).toBeNull();
     const box = document.querySelector('input[type="checkbox"]') as HTMLInputElement | null;
     expect(box).not.toBeNull();
-    // `disabled` is what triggers daisyUI's opacity:.2 washout.
     expect(box!.disabled).toBe(false);
     expect(box!.checked).toBe(false);
-    expect(box!.className).toContain('border-base-content/45');
+  });
+
+  it('hides the opt-in for a cert-less sender', () => {
+    renderDialog(false);
+    expect(screen.queryByText('Always accept from Kalponik')).toBeNull();
+    expect(document.querySelector('input[type="checkbox"]')).toBeNull();
   });
 
   it('passes the book count to the title so i18next can pluralise it', () => {

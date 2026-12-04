@@ -1,27 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCatalog, offeredVoices, voicesForPlan } from '@/libs/kalponikVoice/catalog';
-import { errorResponse, gateKalponikVoice } from '@/libs/kalponikVoice/gate';
-import { getSubscriptionPlan, isTTSInPlan, validateUserAndToken } from '@/utils/access';
+import { getCatalog, offeredVoices } from '@/libs/kalponikVoice/catalog';
+import {
+  errorResponse,
+  gateKalponikVoice,
+  isKalponikVoiceEnabled,
+} from '@/libs/kalponikVoice/gate';
 
-// Kalponik Voice voices, read from the catalog alone. The service is always on
-// as a premium feature: listing never asks the voice worker, which only
-// synthesis needs, so a worker that is briefly unreachable never hides the
-// engine. Without `all`, the caller's plan's voices (released apps); with
-// `?all=1`, every offered voice with its plan, for any reader, signed in or
-// not, and the app greys out the ones the reader's plan lacks.
-export async function GET(request: NextRequest) {
-  const all = request.nextUrl.searchParams.get('all') === '1';
-  let plan = null;
-  if (!all) {
-    const { user, token } = await validateUserAndToken(request.headers.get('authorization'));
-    if (!user || !token) return errorResponse('NOT_AUTHENTICATED', 403);
-    plan = getSubscriptionPlan(token);
-    if (!isTTSInPlan(plan)) return errorResponse('PLAN_REQUIRED', 403);
-  }
+// Kalponik Voice voices, read from the catalog alone: listing never asks the
+// voice worker, which only synthesis needs, so a worker that is briefly
+// unreachable never hides the engine. The same list for every reader, signed
+// in or not; `enabled` is false while the operator gives no daily allowance,
+// and the app then greys the voices out.
+export async function GET() {
   const catalog = await getCatalog();
   if (!catalog) return errorResponse('CATALOG_UNAVAILABLE', 503);
   return NextResponse.json({
-    voices: plan ? voicesForPlan(catalog, plan) : offeredVoices(catalog),
+    voices: offeredVoices(catalog),
+    enabled: isKalponikVoiceEnabled(),
   });
 }
 

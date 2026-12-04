@@ -22,7 +22,6 @@ import { start, cancel, onUrl, onInvalidUrl } from '@fabianlars/tauri-plugin-oau
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { invoke } from '@tauri-apps/api/core';
 import { handleAuthCallback, parseOAuthCallbackUrl } from '@/helpers/auth';
-import { getUserProfilePlan, shouldOfferUpgrade } from '@/utils/access';
 import { getHorizontalInsetStyle } from '@/utils/insets';
 import { getAppleIdAuth, Scope } from './utils/appleIdAuth';
 import { authWithCustomTab, authWithSafari } from './utils/nativeAuth';
@@ -175,10 +174,7 @@ export default function AuthPage() {
       return;
     }
     if (accessToken) {
-      let nextPath = next ?? '/';
-      if (shouldOfferUpgrade(getUserProfilePlan(accessToken))) {
-        nextPath = '/user';
-      }
+      const nextPath = next ?? '/';
       handleAuthCallback({
         accessToken,
         refreshToken,

@@ -54,8 +54,6 @@ interface BookDetailViewProps {
   onExport?: () => void;
   /** Download an Audiobookshelf book for offline use (#6256). */
   onDownloadOffline?: () => void;
-  /** Set when the offline download needs an upgrade; shown as a badge. */
-  offlinePremiumLabel?: string;
   onMetadataValueClick?: (type: 'tag' | 'subject', value: string) => void;
 }
 
@@ -73,7 +71,6 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
   onShare,
   onExport,
   onDownloadOffline,
-  offlinePremiumLabel,
   onMetadataValueClick,
 }) => {
   const _ = useTranslation();
@@ -173,9 +170,6 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
                 className='flex items-center gap-1'
               >
                 <MdOutlineDownloadForOffline className='fill-base-content' />
-                {offlinePremiumLabel && (
-                  <span className='badge badge-sm badge-ghost'>{offlinePremiumLabel}</span>
-                )}
               </button>
             )}
             {onDelete && (

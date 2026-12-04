@@ -257,7 +257,7 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
       offlineDownload: {
         text: _('Download for Offline'),
         action: async () => {
-          // The library page owns the premium gate (useAbsOfflineDownload).
+          // The library page queues the download (useAbsOfflineDownload).
           eventDispatcher.dispatch('abs-offline-download', { book });
         },
       },

@@ -57,7 +57,6 @@ const load = (platform: Partial<AppService>) =>
   loadVoiceLibrary({
     appService: platform as AppService,
     customServices: () => [],
-    customAllowed: false,
   });
 
 describe('loadVoiceLibrary', () => {

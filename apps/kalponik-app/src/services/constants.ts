@@ -36,7 +36,6 @@ import {
   OneDriveSettings,
   ICloudSettings,
 } from '@/types/settings';
-import { UserStorageQuota, UserDailyTranslationQuota, UserDailyTTSQuota } from '@/types/quota';
 import { getDefaultMaxBlockSize, getDefaultMaxInlineSize } from '@/utils/config';
 import { stubTranslation as _ } from '@/utils/misc';
 import { DEFAULT_AI_SETTINGS } from './ai/constants';
@@ -1069,30 +1068,15 @@ export const AUTO_SCROLL_SPEED_STEP = 25;
 
 export const SHOW_UNREAD_STATUS_BADGE = false;
 
-export const DEFAULT_STORAGE_QUOTA: UserStorageQuota = {
-  free: 500 * 1024 * 1024,
-  plus: 5 * 1024 * 1024 * 1024,
-  pro: 20 * 1024 * 1024 * 1024,
-  purchase: 0,
-};
-
-export const DEFAULT_DAILY_TRANSLATION_QUOTA: UserDailyTranslationQuota = {
-  free: 10 * 1024,
-  plus: 100 * 1024,
-  pro: 500 * 1024,
-  purchase: 0,
-};
-
-export const DEFAULT_DAILY_TTS_QUOTA: UserDailyTTSQuota = {
-  free: 0,
-  plus: 500_000,
-  pro: 1_000_000,
-  purchase: 0,
-};
+// Defaults for the operator's limits in utils/access.ts, used when the
+// matching *_FIXED_QUOTA environment value is unset.
+export const DEFAULT_STORAGE_QUOTA = 500 * 1024 * 1024;
+export const DEFAULT_DAILY_TRANSLATION_QUOTA = 10 * 1024;
+export const DEFAULT_DAILY_TTS_QUOTA = 0;
 
 // Kalponik Voice previews: one sample of at most this many characters, open to
-// any signed-in reader, within this daily allowance when their plan's quota is
-// smaller (about 30 typical samples).
+// any signed-in reader, within this daily allowance when the operator's quota
+// is smaller (about 30 typical samples).
 export const KALPONIK_VOICE_PREVIEW_MAX_CHARS = 400;
 export const KALPONIK_VOICE_PREVIEW_DAILY_CHARS = 6_000;
 

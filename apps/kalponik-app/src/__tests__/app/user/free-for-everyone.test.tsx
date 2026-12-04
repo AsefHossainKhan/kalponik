@@ -1,71 +1,52 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AccountActions from '@/app/user/components/AccountActions';
 import UserInfo from '@/app/user/components/UserInfo';
-import { arePaidPlansOffered, shouldOfferUpgrade } from '@/utils/access';
-import type { UserPlan } from '@/types/quota';
 
 /**
- * Kalponik has one version, free, with every feature. A self-hosted build
- * (every Kalponik build) must not show Readest's plans, upgrade prompts or
- * subscription controls, even to an account whose token still names a plan.
+ * Kalponik has one version, free, with every feature, and no payment code. The
+ * account page shows no plans, upgrade prompts or subscription controls on any
+ * build, self-hosted flag or not.
  */
 
+// The old AccountActions read the platform for in-app purchases.
 vi.mock('@/context/EnvContext', () => ({
-  useEnv: () => ({ appService: { hasIAP: false } }),
+  useEnv: () => ({ appService: {} }),
 }));
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string) => key,
 }));
+
+beforeEach(() => {
+  // A build without the self-hosted flag: it used to offer Readest's plans.
+  vi.stubEnv('SELF_HOSTED', '');
+  vi.stubEnv('NEXT_PUBLIC_SELF_HOSTED', '');
+});
 
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
 });
 
-const selfHosted = () => vi.stubEnv('NEXT_PUBLIC_SELF_HOSTED', 'true');
-
-const renderActions = (userPlan: UserPlan) =>
-  render(
-    <AccountActions
-      userEmail='reader@example.test'
-      planName='Plus'
-      userPlan={userPlan}
-      customizationPurchased={userPlan !== 'free'}
-      iapAvailable={false}
-      onLogout={vi.fn()}
-      onResetPassword={vi.fn()}
-      onUpdateEmail={vi.fn()}
-      onConfirmDelete={vi.fn()}
-      onConfirmDeleteAllBooks={vi.fn()}
-      onManageSubscription={vi.fn()}
-    />,
-  );
-
-describe('paid plans on a self-hosted build', () => {
-  it('offers no paid plans and no upgrade', () => {
-    selfHosted();
-    expect(arePaidPlansOffered()).toBe(false);
-    expect(shouldOfferUpgrade('free')).toBe(false);
-  });
-
-  it('still offers them on a Readest-style hosted build', () => {
-    vi.stubEnv('SELF_HOSTED', '');
-    vi.stubEnv('NEXT_PUBLIC_SELF_HOSTED', '');
-    expect(arePaidPlansOffered()).toBe(true);
-    expect(shouldOfferUpgrade('free')).toBe(true);
-    expect(shouldOfferUpgrade('pro')).toBe(false);
-  });
-
-  it('hides Manage Subscription and the plan in the delete confirmation', () => {
-    selfHosted();
-    renderActions('plus');
+describe('account page without plans', () => {
+  it('has no subscription or purchase controls', () => {
+    render(
+      <AccountActions
+        userEmail='reader@example.test'
+        onLogout={vi.fn()}
+        onResetPassword={vi.fn()}
+        onUpdateEmail={vi.fn()}
+        onConfirmDelete={vi.fn()}
+        onConfirmDeleteAllBooks={vi.fn()}
+      />,
+    );
     expect(screen.queryByRole('button', { name: 'Manage Subscription' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Restore Purchase' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete Account' }));
     const dialog = screen.getByText('Delete Your Account?').parentElement!;
-    expect(dialog.textContent).not.toContain('Plus');
+    expect(dialog.textContent).toContain('reader@example.test');
     expect(dialog.textContent).not.toContain('This account has a paid plan or purchases.');
   });
 

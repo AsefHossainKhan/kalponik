@@ -8,8 +8,7 @@ import { hasAnyThirdPartyEnabled, isKalponikCloudEnabled } from '@/services/sync
  * Kalponik Cloud opt-in, shown on the sign-in page (#6010).
  *
  * Signing in used to start a library upload before the user had seen a single
- * sync option: a third-party backend needs premium and premium needs an
- * account, so at the moment of sign-in there is by construction no third-party
+ * sync option: at the moment of sign-in there is usually no third-party
  * provider enabled, `isKalponikCloudEnabled` derives ON, and `useBooksSync`'s
  * `user` effect fires as soon as /library mounts. Someone signing in only to
  * unlock WebDAV or S3 had no chance to say so first.

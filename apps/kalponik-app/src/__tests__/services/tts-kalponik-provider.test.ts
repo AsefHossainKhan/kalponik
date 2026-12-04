@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const m = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
   getAccessToken: vi.fn(),
-  getSubscriptionPlan: vi.fn(),
 }));
 
 vi.mock('@/utils/fetch', () => ({ fetchWithAuth: m.fetchWithAuth }));
@@ -16,7 +15,6 @@ vi.mock('@/services/environment', async (orig) => ({
 vi.mock('@/utils/access', async (orig) => ({
   ...(await orig<typeof import('@/utils/access')>()),
   getAccessToken: m.getAccessToken,
-  getSubscriptionPlan: m.getSubscriptionPlan,
 }));
 
 import { KalponikVoiceProvider } from '@/services/tts/providers/kalponik';
@@ -26,7 +24,7 @@ import {
   type SpeechSynthesisRequest,
 } from '@/services/tts/providers/types';
 
-const VOICES = [{ id: 'kokoro:af_heart', name: 'Heart', lang: 'en-US', tier: 'plus' }];
+const VOICES = [{ id: 'kokoro:af_heart', name: 'Heart', lang: 'en-US' }];
 const B = [{ offset: 0, duration: 5_000_000, text: 'Hello' }];
 const AUDIO_B64 = btoa('mp3!');
 
@@ -120,7 +118,8 @@ const installFetch = () => {
   const windows: WindowCall[] = [];
   m.fetchWithAuth.mockImplementation(async (url: string, init: RequestInit) => {
     if (url.includes('/tts/kalponik/jobs')) return handleJobs(url, init);
-    if (!init.method || init.method === 'GET') return Response.json({ voices: VOICES });
+    if (!init.method || init.method === 'GET')
+      return Response.json({ voices: VOICES, enabled: true });
     const body = JSON.parse(init.body as string);
     if (body.warmup) return Response.json({ ok: true });
     let controller!: ReadableStreamDefaultController<Uint8Array>;
@@ -157,7 +156,6 @@ beforeEach(() => {
   localStorage.clear();
   for (const fn of Object.values(m)) fn.mockReset();
   m.getAccessToken.mockResolvedValue('tok');
-  m.getSubscriptionPlan.mockReturnValue('plus');
   windows = installFetch();
   jobs = null;
   events = new EventTarget();
@@ -171,37 +169,41 @@ afterEach(() => {
 });
 
 describe('voices and init', () => {
-  it('lists every voice to every reader, greying out what the plan lacks', async () => {
-    const catalog = [
-      ...VOICES,
-      { id: 'omnivoice:clara', name: 'Clara', lang: 'en-US', tier: 'pro' },
-    ];
+  it('lists every voice to every reader, greyed out while the operator leaves them off', async () => {
+    const catalog = [...VOICES, { id: 'omnivoice:clara', name: 'Clara', lang: 'en-US' }];
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(Response.json({ voices: catalog }));
-    m.fetchWithAuth.mockResolvedValue(Response.json({ voices: catalog }));
-    // Signed out: no auth needed for the catalog, nothing playable, yet the
-    // engine is available: a voice is gated only when it is picked.
+      .mockResolvedValue(Response.json({ voices: catalog, enabled: true }));
+    // Signed out: no auth needed for the catalog; every voice is listed.
     m.getAccessToken.mockResolvedValue(null);
     const signedOut = new KalponikVoiceProvider(events);
     expect((await signedOut.getAllVoices()).map((v) => [v.id, !!v.disabled])).toEqual([
+      ['kokoro:af_heart', false],
+      ['omnivoice:clara', false],
+    ]);
+    expect(await signedOut.init()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('https://web.test/api/tts/kalponik'),
+    );
+    // The server says the voices are off: still listed, but greyed out.
+    localStorage.clear();
+    m.getAccessToken.mockResolvedValue('tok');
+    m.fetchWithAuth.mockResolvedValue(Response.json({ voices: catalog, enabled: false }));
+    const off = new KalponikVoiceProvider(events);
+    expect((await off.getAllVoices()).map((v) => [v.id, !!v.disabled])).toEqual([
       ['kokoro:af_heart', true],
       ['omnivoice:clara', true],
     ]);
-    expect(await signedOut.init()).toBe(true);
-    expect(fetchMock).toHaveBeenCalledWith('https://web.test/api/tts/kalponik?all=1');
-    // Plus: the Pro voice stays visible but greyed out.
-    m.getAccessToken.mockResolvedValue('tok');
-    m.getSubscriptionPlan.mockReturnValue('plus');
-    const plus = new KalponikVoiceProvider(events);
-    expect((await plus.getAllVoices()).map((v) => [v.id, !!v.disabled])).toEqual([
-      ['kokoro:af_heart', false],
-      ['omnivoice:clara', true],
-    ]);
-    expect(await plus.init()).toBe(true);
-    expect(m.fetchWithAuth).toHaveBeenCalledWith('https://web.test/api/tts/kalponik?all=1', {
-      method: 'GET',
-    });
+    expect(await off.init()).toBe(true);
+    expect(m.fetchWithAuth).toHaveBeenCalledWith(
+      expect.stringContaining('https://web.test/api/tts/kalponik'),
+      { method: 'GET' },
+    );
+  });
+
+  it('greys the voices out when the server does not say they are enabled', async () => {
+    m.fetchWithAuth.mockResolvedValue(Response.json({ voices: VOICES }));
+    expect(await provider.getAllVoices()).toEqual([{ ...VOICES[0], disabled: true }]);
   });
 
   it('fetches the voices once for getAllVoices + init', async () => {
@@ -231,8 +233,8 @@ describe('voices and init', () => {
     const next = new KalponikVoiceProvider(events);
     // The server has not answered: the saved list still lists at once.
     expect(await next.getAllVoices()).toEqual(VOICES);
-    const fresh = [...VOICES, { id: 'kokoro:am_adam', name: 'Adam', lang: 'en-US', tier: 'plus' }];
-    answer(Response.json({ voices: fresh }));
+    const fresh = [...VOICES, { id: 'kokoro:am_adam', name: 'Adam', lang: 'en-US' }];
+    answer(Response.json({ voices: fresh, enabled: true }));
     await flush();
     m.fetchWithAuth.mockRejectedValue(new TypeError('Failed to fetch'));
     expect(await new KalponikVoiceProvider(events).getAllVoices()).toEqual(fresh);
@@ -246,22 +248,12 @@ describe('voices and init', () => {
     expect(await new KalponikVoiceProvider(events).getAllVoices()).toEqual(VOICES);
   });
 
-  it('orders voices Plus before Pro, each by name', () => {
-    const v = (name: string, tier: 'plus' | 'pro', lang = 'en-US') => ({
-      id: name,
-      name,
-      lang,
-      tier,
-    });
-    const sorted = [
-      v('Clara', 'pro'),
-      v('Emma', 'plus', 'en-GB'),
-      v('Arthur', 'pro', 'en-GB'),
-      v('Bella', 'plus'),
-    ]
+  it('orders voices by name', () => {
+    const v = (name: string, lang = 'en-US') => ({ id: name, name, lang });
+    const sorted = [v('Clara'), v('Emma', 'en-GB'), v('Arthur', 'en-GB'), v('Bella')]
       .sort((a, b) => provider.compareVoices(a, b))
       .map((voice) => voice.name);
-    expect(sorted).toEqual(['Bella', 'Emma', 'Arthur', 'Clara']);
+    expect(sorted).toEqual(['Arthur', 'Bella', 'Clara', 'Emma']);
   });
 
   it('fires the warmup at most once', async () => {
@@ -522,7 +514,7 @@ describe('errors', () => {
     events.addEventListener('tts-quota-exceeded', quota);
     m.fetchWithAuth.mockImplementation(async (_url: string, init: RequestInit) => {
       if (init.method === 'POST') throw new Error('DAILY_QUOTA_EXCEEDED');
-      return Response.json({ voices: VOICES });
+      return Response.json({ voices: VOICES, enabled: true });
     });
     const signal = new AbortController().signal;
     provider.prefetch(reqs(3), 'listen', signal);
@@ -547,7 +539,7 @@ describe('errors', () => {
       events.addEventListener('tts-quota-exceeded', quota);
       m.fetchWithAuth.mockImplementation(async (_url: string, init: RequestInit) => {
         if (init.method === 'POST') throw new Error('DAILY_QUOTA_EXCEEDED');
-        return Response.json({ voices: VOICES });
+        return Response.json({ voices: VOICES, enabled: true });
       });
       const signal = new AbortController().signal;
       await expect(provider.synthesize(req('A.'), signal)).rejects.toThrow();
@@ -563,12 +555,12 @@ describe('errors', () => {
     }
   });
 
-  it('asks the server again a minute after a quota rejection (retry, upgrade, new day)', async () => {
+  it('asks the server again a minute after a quota rejection (retry, new day)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       m.fetchWithAuth.mockImplementation(async (_url: string, init: RequestInit) => {
         if (init.method === 'POST') throw new Error('DAILY_QUOTA_EXCEEDED');
-        return Response.json({ voices: VOICES });
+        return Response.json({ voices: VOICES, enabled: true });
       });
       const signal = new AbortController().signal;
       await expect(provider.synthesize(req('A.'), signal)).rejects.toBeInstanceOf(
@@ -591,7 +583,7 @@ describe('errors', () => {
 
   it.each([
     'UNKNOWN_VOICE',
-    'VOICE_TIER_REQUIRED',
+    'NOT_ENABLED',
     'INVALID_INPUT',
   ])('maps %s to a permanent failure for the window', async (code) => {
     m.fetchWithAuth.mockRejectedValueOnce(new Error(code));

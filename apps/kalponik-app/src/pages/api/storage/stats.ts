@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { createSupabaseAdminClient } from '@/utils/supabase';
 import { corsAllMethods, runMiddleware } from '@/utils/cors';
-import { validateUserAndToken, getStoragePlanData } from '@/utils/access';
+import { validateUserAndToken, getStorageQuotaData } from '@/utils/access';
 
 interface StorageStats {
   totalFiles: number;
@@ -66,7 +66,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // there is a claim frozen at token-mint time, so reporting it would show a
     // figure that disagrees with the totalSize this endpoint just summed from
     // the files table. Report the live sum.
-    const { quota } = getStoragePlanData(token);
+    const { quota } = getStorageQuotaData(token);
     const usage = totalSize;
     const usagePercentage = quota > 0 ? Math.round((usage / quota) * 100) : 0;
 

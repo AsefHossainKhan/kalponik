@@ -1,6 +1,3 @@
-import type { UserPlan } from '@/types/quota';
-import { isVoiceTierInPlan } from '@/utils/access';
-
 // Kalponik Voice catalog: server-owned data exported by the TTS worker
 // (scripts/export_catalog.py) and uploaded with each worker release, so adding
 // a preset voice never needs an app release. Fetched instead of asked from the
@@ -14,24 +11,19 @@ export interface CatalogVoice {
   gender?: 'female' | 'male';
 }
 
-export interface PlanVoice {
+export interface OfferedVoice {
   id: string;
   name: string;
   lang: string;
-  // The plan that unlocks the voice, shown as its badge.
-  tier: 'plus' | 'pro';
   gender?: 'female' | 'male';
 }
 
 const CATALOG_TTL_MS = 10 * 60 * 1000;
 
-// Which plan unlocks each engine. An engine missing here is hidden (fail
+// The engines whose voices are offered. An engine missing here is hidden (fail
 // closed), so a new worker engine never reaches users before this is decided.
-// Qwen3 is left out on purpose: its voices stay blocked for every plan.
-export const ENGINE_MIN_PLAN: Record<string, 'plus' | 'pro'> = {
-  kokoro: 'plus',
-  omnivoice: 'pro',
-};
+// Qwen3 is left out on purpose: its voices stay blocked.
+export const OFFERED_ENGINES: ReadonlySet<string> = new Set(['kokoro', 'omnivoice']);
 
 let cached: { voices: CatalogVoice[]; fetchedAt: number } | null = null;
 
@@ -65,14 +57,11 @@ export const getCatalog = async (): Promise<CatalogVoice[] | null> => {
   }
 };
 
-export const isVoiceInPlan = (voice: CatalogVoice, plan: UserPlan): boolean => {
-  const minPlan = ENGINE_MIN_PLAN[voice.engine];
-  return !!minPlan && isVoiceTierInPlan(minPlan, plan);
-};
+export const isVoiceOffered = (voice: CatalogVoice): boolean => OFFERED_ENGINES.has(voice.engine);
 
 // The catalog's gender, else the one a Kokoro voice id spells (`kokoro:bm_george`:
 // British, male); anything else states none.
-const voiceGender = ({ id, gender }: CatalogVoice): PlanVoice['gender'] => {
+const voiceGender = ({ id, gender }: CatalogVoice): OfferedVoice['gender'] => {
   if (gender === 'female' || gender === 'male') return gender;
   const kokoro = id.match(/^kokoro:[a-z]([fm])_/)?.[1];
   return kokoro ? (kokoro === 'f' ? 'female' : 'male') : undefined;
@@ -80,25 +69,20 @@ const voiceGender = ({ id, gender }: CatalogVoice): PlanVoice['gender'] => {
 
 // One row per (voice, language): multilingual voices appear under each
 // language they are listed for, as the per-language voice picker expects.
-const toPlanVoices = (voices: CatalogVoice[]): PlanVoice[] =>
+const toOfferedVoices = (voices: CatalogVoice[]): OfferedVoice[] =>
   voices.flatMap((voice) => {
     const gender = voiceGender(voice);
     return voice.langs.map((lang) => ({
       id: voice.id,
       name: voice.name,
       lang,
-      tier: ENGINE_MIN_PLAN[voice.engine]!,
       ...(gender && { gender }),
     }));
   });
 
-export const voicesForPlan = (catalog: CatalogVoice[], plan: UserPlan): PlanVoice[] =>
-  toPlanVoices(catalog.filter((voice) => isVoiceInPlan(voice, plan)));
-
-// Every voice some plan unlocks, for readers on any plan: the picker greys
-// out the ones theirs lacks.
-export const offeredVoices = (catalog: CatalogVoice[]): PlanVoice[] =>
-  toPlanVoices(catalog.filter((voice) => !!ENGINE_MIN_PLAN[voice.engine]));
+// Every offered voice, the same for every reader.
+export const offeredVoices = (catalog: CatalogVoice[]): OfferedVoice[] =>
+  toOfferedVoices(catalog.filter(isVoiceOffered));
 
 export const findVoice = (catalog: CatalogVoice[], id: string): CatalogVoice | undefined =>
   catalog.find((voice) => voice.id === id);

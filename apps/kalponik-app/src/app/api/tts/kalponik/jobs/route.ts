@@ -16,7 +16,7 @@ const BUSY_RETRY_AFTER_SEC = 5;
 export async function POST(request: NextRequest) {
   const gate = await gateKalponikVoice(request);
   if (!gate.ok) return gate.response;
-  const { user, plan, service, catalog } = gate.ctx;
+  const { user, service, catalog } = gate.ctx;
 
   let window = null;
   try {
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
   }
   if (!window || window.lane !== 'download') return errorResponse('INVALID_INPUT', 400);
   const { lang, segments } = window;
-  const voices = checkVoices(catalog, plan, segments);
+  const voices = checkVoices(catalog, segments);
   if ('error' in voices) return errorResponse(voices.error, voices.status);
 
   const used = await UsageStatsManager.getCurrentUsage(user.id, USAGE_TYPES.TTS_CHARS, 'daily');
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
       lang,
       segments,
       engines: voices.engines,
-      quotaLeft: getTTSQuota(plan) - used,
+      quotaLeft: getTTSQuota() - used,
     });
   } catch (error) {
     console.error('Kalponik Voice job submit failed:', error);

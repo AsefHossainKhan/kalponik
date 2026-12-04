@@ -5,7 +5,7 @@ import { readNDJSON } from '@/utils/ndjson';
 
 const m = vi.hoisted(() => ({
   validateUserAndToken: vi.fn(),
-  getSubscriptionPlan: vi.fn(),
+  getTTSQuota: vi.fn(),
   getCatalog: vi.fn(),
   getVoiceService: vi.fn(),
   service: { admitWindow: vi.fn(), streamWindow: vi.fn(), releaseWindow: vi.fn() },
@@ -16,7 +16,7 @@ const m = vi.hoisted(() => ({
 vi.mock('@/utils/access', async (orig) => ({
   ...(await orig<typeof import('@/utils/access')>()),
   validateUserAndToken: m.validateUserAndToken,
-  getSubscriptionPlan: m.getSubscriptionPlan,
+  getTTSQuota: m.getTTSQuota,
 }));
 vi.mock('@/libs/kalponikVoice/catalog', async (orig) => ({
   ...(await orig<typeof import('@/libs/kalponikVoice/catalog')>()),
@@ -90,7 +90,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 beforeEach(() => {
   for (const fn of [
     m.validateUserAndToken,
-    m.getSubscriptionPlan,
+    m.getTTSQuota,
     m.getCatalog,
     m.getVoiceService,
     m.getCurrentUsage,
@@ -100,7 +100,7 @@ beforeEach(() => {
     fn.mockReset();
   }
   m.validateUserAndToken.mockResolvedValue({ user: { id: 'user-1' }, token: 'tok' });
-  m.getSubscriptionPlan.mockReturnValue('plus');
+  m.getTTSQuota.mockReturnValue(500_000);
   m.getCatalog.mockResolvedValue(CATALOG);
   m.getVoiceService.mockResolvedValue(m.service);
   m.service.admitWindow.mockResolvedValue({ acquired: true, pendingChars: 0 });
@@ -130,28 +130,29 @@ describe('gating', () => {
     expect(await res.json()).toEqual({ error: 'NOT_CONFIGURED' });
   });
 
-  it.each(['free', 'purchase'])('403s PLAN_REQUIRED for %s', async (plan) => {
-    m.getSubscriptionPlan.mockReturnValue(plan);
+  it('403s NOT_ENABLED while the daily allowance is zero', async () => {
+    m.getTTSQuota.mockReturnValue(0);
     const res = await POST(post(listen(seg('s0'))));
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: 'PLAN_REQUIRED' });
-  });
-
-  it('rejects a Pro voice for Plus and an unknown voice', async () => {
-    let res = await POST(post(listen(seg('s0', 'Hi.', 'omnivoice:clara'))));
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: 'VOICE_TIER_REQUIRED' });
-    res = await POST(post(listen(seg('s0', 'Hi.', 'kokoro:nope'))));
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: 'UNKNOWN_VOICE' });
+    expect(await res.json()).toEqual({ error: 'NOT_ENABLED' });
     expect(m.service.admitWindow).not.toHaveBeenCalled();
   });
 
-  it('rejects Qwen3 voices for Pro too', async () => {
-    m.getSubscriptionPlan.mockReturnValue('pro');
-    const res = await POST(post(listen(seg('s0', 'Hi.', 'qwen3:ryan'))));
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: 'VOICE_TIER_REQUIRED' });
+  it('lets every reader use any offered voice', async () => {
+    const res = await POST(
+      post(listen(seg('s0', 'Hi.', 'kokoro:af_heart'), seg('s1', 'Hi.', 'omnivoice:clara'))),
+    );
+    expect(res.status).toBe(200);
+    await lines(res);
+  });
+
+  it('rejects an unknown voice and a voice that is not offered (Qwen3)', async () => {
+    let res = await POST(post(listen(seg('s0', 'Hi.', 'kokoro:nope'))));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'UNKNOWN_VOICE' });
+    res = await POST(post(listen(seg('s0', 'Hi.', 'qwen3:ryan'))));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'UNKNOWN_VOICE' });
     expect(m.service.admitWindow).not.toHaveBeenCalled();
   });
 });
@@ -165,10 +166,10 @@ describe('voice previews', () => {
   });
 
   it.each([
-    'free',
-    'plus',
-  ])('lets a signed-in %s reader hear any offered voice, as its own listening client', async (plan) => {
-    m.getSubscriptionPlan.mockReturnValue(plan);
+    ['off', 0],
+    ['on', 500_000],
+  ])('lets a signed-in reader hear any offered voice with full voices %s, as its own listening client', async (_state, quota) => {
+    m.getTTSQuota.mockReturnValue(quota);
     streams([{ id: 'p0', audio: 'AAA', boundaries: B }, { done: true }]);
     const res = await POST(post(preview()));
     expect(res.status).toBe(200);
@@ -188,10 +189,10 @@ describe('voice previews', () => {
   });
 
   it('still needs a signed-in reader and an offered voice', async () => {
-    m.getSubscriptionPlan.mockReturnValue('free');
+    m.getTTSQuota.mockReturnValue(0);
     let res = await POST(post(preview('qwen3:ryan')));
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: 'VOICE_TIER_REQUIRED' });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'UNKNOWN_VOICE' });
     m.validateUserAndToken.mockResolvedValue({});
     res = await POST(post(preview()));
     expect(res.status).toBe(403);
@@ -203,20 +204,20 @@ describe('voice previews', () => {
     ['two segments', { ...preview(), segments: [seg('p0'), seg('p1')] }],
     ['a sample over 400 chars', preview('omnivoice:clara', 'a'.repeat(401))],
   ])('400s on %s', async (_name, body) => {
-    m.getSubscriptionPlan.mockReturnValue('free');
+    m.getTTSQuota.mockReturnValue(0);
     const res = await POST(post(body));
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'INVALID_INPUT' });
   });
 
-  it('gives a plan without Kalponik Voice a small daily allowance', async () => {
-    m.getSubscriptionPlan.mockReturnValue('free');
+  it('gives a small daily allowance while full voices are off', async () => {
+    m.getTTSQuota.mockReturnValue(0);
     m.getCurrentUsage.mockResolvedValue(6_000 - 20);
     const res = await POST(post(preview()));
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: 'DAILY_QUOTA_EXCEEDED' });
-    // A plan's own quota, when larger, still applies to its previews.
-    m.getSubscriptionPlan.mockReturnValue('plus');
+    // The operator's quota, when larger, still applies to previews.
+    m.getTTSQuota.mockReturnValue(500_000);
     expect((await POST(post(preview()))).status).toBe(200);
   });
 });
@@ -369,7 +370,6 @@ describe('streaming', () => {
     });
     expect(m.trackUsage).toHaveBeenCalledTimes(1);
     expect(m.trackUsage).toHaveBeenCalledWith('user-1', 'tts_chars', 13, {
-      plan: 'plus',
       lane: 'listen',
       segments: 3,
     });

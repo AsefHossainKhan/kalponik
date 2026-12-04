@@ -3,14 +3,12 @@ import { impactFeedback } from '@tauri-apps/plugin-haptics';
 import { useEnv } from '@/context/EnvContext';
 import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
-import { useQuotaStats } from '@/hooks/useQuotaStats';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useLocalSendStore } from '@/store/localsendStore';
 import { isTauriAppPlatform } from '@/services/environment';
 import { recordFlow } from '@/services/sync/dataFlow/log';
 import { ingestFile } from '@/services/ingestService';
-import { isNearbyPairingAllowed } from '@/utils/access';
 import {
   DEFAULT_ALIAS_NAMED_KEY,
   getLocalSendAlias,
@@ -99,11 +97,6 @@ const LocalSendManager: React.FC = () => {
       pendingTempSendFileRef.current = null;
     }
   }, [appService]);
-
-  // Pairing entitlement, checked at receive time so a lapsed plan brings the
-  // confirmation dialogs back while the pairing records stay intact.
-  const { userProfilePlan, customizationPurchased } = useQuotaStats();
-  const pairingEntitled = isNearbyPairingAllowed(userProfilePlan ?? 'free', customizationPurchased);
 
   const toast = useCallback(
     (message: string, type: 'info' | 'error' | 'success' | 'warning' = 'info') =>
@@ -511,7 +504,7 @@ const LocalSendManager: React.FC = () => {
     const { supported } = partitionSupportedFiles(pendingRequest.files);
     if (supported.length === 0) return; // the decline effect handles these
     const { sessionId, sender } = pendingRequest;
-    if (!canAutoAccept(sender, pairingEntitled)) return;
+    if (!canAutoAccept(sender)) return;
     refreshPairedDevice(sender.fingerprint, sender.alias, sender.deviceModel);
     useLocalSendStore.getState().requestClosed(sessionId);
     void (async () => {
@@ -525,7 +518,7 @@ const LocalSendManager: React.FC = () => {
         haptic();
       }
     })();
-  }, [pendingRequest, pairingEntitled, toast, _, haptic]);
+  }, [pendingRequest, toast, _, haptic]);
 
   if (!isTauriAppPlatform()) return null;
 
@@ -533,7 +526,7 @@ const LocalSendManager: React.FC = () => {
     pendingRequest &&
     partitionSupportedFiles(pendingRequest.files).supported.length > 0 &&
     // Auto-accepted requests never flash the dialog; the effect above answers.
-    !canAutoAccept(pendingRequest.sender, pairingEntitled);
+    !canAutoAccept(pendingRequest.sender);
 
   return (
     <>

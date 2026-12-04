@@ -7,7 +7,6 @@ import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { transferManager } from '@/services/transferManager';
 import { useTransferStore } from '@/store/transferStore';
-import { setCachedUserPlan } from '@/services/sync/cloudSyncProvider';
 
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (text: string) => text,
@@ -40,7 +39,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  setCachedUserPlan('free');
 });
 
 describe('generic provider transfer history', () => {
@@ -92,7 +90,6 @@ describe('TransferQueuePanel Download All', () => {
     'onedrive',
     'icloud',
   ] as const)('queues cloud-only books with %s enabled and Kalponik Cloud off', (provider) => {
-    setCachedUserPlan('plus');
     withSettings({ kalponikCloud: { enabled: false }, [provider]: { enabled: true } });
     useLibraryStore.setState({
       getVisibleLibrary: () => [
@@ -113,16 +110,6 @@ describe('TransferQueuePanel Download All', () => {
 
   it('is hidden when all providers are disabled', () => {
     withSettings({ kalponikCloud: { enabled: false } });
-    useLibraryStore.setState({ getVisibleLibrary: () => [cloudOnlyBook] });
-    render(<TransferQueuePanel />);
-    expect(screen.queryByLabelText('Download All')).toBeNull();
-  });
-
-  it('is hidden when the only file provider is paused', () => {
-    withSettings({
-      kalponikCloud: { enabled: false },
-      s3: { enabled: true },
-    } as Partial<SystemSettings>);
     useLibraryStore.setState({ getVisibleLibrary: () => [cloudOnlyBook] });
     render(<TransferQueuePanel />);
     expect(screen.queryByLabelText('Download All')).toBeNull();

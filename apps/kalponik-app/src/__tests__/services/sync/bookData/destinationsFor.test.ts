@@ -35,7 +35,7 @@ const setBook = (book: Partial<Book> | null) =>
   });
 
 beforeEach(() => {
-  gateMock.mockReset().mockReturnValue({ kalponik: false, backends: [], paused: false });
+  gateMock.mockReset().mockReturnValue({ kalponik: false, backends: [] });
   createProviderMock
     .mockReset()
     .mockImplementation(async (kind: string) => ({ rootPath: '/', kind }));
@@ -46,39 +46,34 @@ beforeEach(() => {
 afterEach(() => setBook(null));
 
 describe('getBookDataDestinations', () => {
-  test('returns every enabled, unpaused file-sync backend', async () => {
-    gateMock.mockReturnValue({ kalponik: false, backends: ['webdav', 'gdrive'], paused: false });
+  test('returns every enabled file-sync backend', async () => {
+    gateMock.mockReturnValue({ kalponik: false, backends: ['webdav', 'gdrive'] });
     expect(await ids()).toEqual(['webdav', 'gdrive']);
   });
 
   test('skips a backend whose provider cannot be built', async () => {
-    gateMock.mockReturnValue({ kalponik: false, backends: ['webdav', 'gdrive'], paused: false });
+    gateMock.mockReturnValue({ kalponik: false, backends: ['webdav', 'gdrive'] });
     createProviderMock.mockImplementation(async (kind: string) =>
       kind === 'webdav' ? null : { rootPath: '/' },
     );
     expect(await ids()).toEqual(['gdrive']);
   });
 
-  test('returns none while backends are paused', async () => {
-    gateMock.mockReturnValue({ kalponik: false, backends: ['webdav'], paused: true });
-    expect(await ids()).toEqual([]);
-  });
-
   test('adds Kalponik Cloud for an uploaded book', async () => {
-    gateMock.mockReturnValue({ kalponik: true, backends: ['webdav'], paused: false });
+    gateMock.mockReturnValue({ kalponik: true, backends: ['webdav'] });
     setSettings({ kalponikCloud: { enabled: true } } as Partial<SystemSettings>);
     expect(await ids()).toEqual(['kalponik', 'webdav']);
   });
 
   test('skips Kalponik Cloud for a book that is not uploaded', async () => {
-    gateMock.mockReturnValue({ kalponik: true, backends: [], paused: false });
+    gateMock.mockReturnValue({ kalponik: true, backends: [] });
     setSettings({ kalponikCloud: { enabled: true } } as Partial<SystemSettings>);
     setBook({ uploadedAt: null });
     expect(await ids()).toEqual([]);
   });
 
   test('skips Kalponik Cloud with the Books category off', async () => {
-    gateMock.mockReturnValue({ kalponik: true, backends: [], paused: false });
+    gateMock.mockReturnValue({ kalponik: true, backends: [] });
     setSettings({
       kalponikCloud: { enabled: true },
       syncCategories: { book: false },
@@ -87,14 +82,14 @@ describe('getBookDataDestinations', () => {
   });
 
   test('skips Kalponik Cloud when signed out', async () => {
-    gateMock.mockReturnValue({ kalponik: true, backends: [], paused: false });
+    gateMock.mockReturnValue({ kalponik: true, backends: [] });
     setSettings({ kalponikCloud: { enabled: true } } as Partial<SystemSettings>);
     getUserIDMock.mockResolvedValue(null);
     expect(await ids()).toEqual([]);
   });
 
   test('returns none when Book Data is off', async () => {
-    gateMock.mockReturnValue({ kalponik: true, backends: ['webdav'], paused: false });
+    gateMock.mockReturnValue({ kalponik: true, backends: ['webdav'] });
     setSettings({
       kalponikCloud: { enabled: true },
       syncCategories: { book_data: false },

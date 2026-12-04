@@ -205,7 +205,7 @@ export const playVoicePreview = async (
   } else if (engine === KALPONIK_TTS_ENGINE) {
     data = await fetchKalponikVoicePreview({ text, voice: voiceId, lang }, signal);
   } else if (engine === CUSTOM_TTS_PROVIDER_ID) {
-    const provider = new OpenAICompatibleSpeechProvider(customServices, async () => true);
+    const provider = new OpenAICompatibleSpeechProvider(customServices);
     data = (await provider.synthesize({ lang, text, voice: voiceId, pitch: 1 }, signal)).audio;
   } else {
     throw new Error(`No preview for ${engine}`);

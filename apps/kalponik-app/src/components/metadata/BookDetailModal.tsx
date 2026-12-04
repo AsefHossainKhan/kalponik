@@ -32,7 +32,6 @@ interface BookDetailModalProps {
   handleBookPurge?: (book: Book) => void;
   handleBookMetadataUpdate?: (book: Book, updatedMetadata: BookMetadata, tags: string[]) => void;
   handleBookOfflineDownload?: (book: Book) => void;
-  offlinePremiumLabel?: string;
   onMetadataValueClick?: (type: 'tag' | 'subject', value: string) => void;
 }
 
@@ -59,7 +58,6 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
   handleBookPurge,
   handleBookMetadataUpdate,
   handleBookOfflineDownload,
-  offlinePremiumLabel,
   onMetadataValueClick,
 }) => {
   const _ = useTranslation();
@@ -299,7 +297,6 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
                     ? handleOfflineDownload
                     : undefined
                 }
-                offlinePremiumLabel={offlinePremiumLabel}
                 onMetadataValueClick={onMetadataValueClick}
               />
             )}

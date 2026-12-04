@@ -3,7 +3,6 @@ import { describe, test, expect, beforeEach, afterEach, vi, type Mock } from 'vi
 import { useTransferStore, TransferItem } from '@/store/transferStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import type { SystemSettings } from '@/types/settings';
-import { setCachedUserPlan } from '@/services/sync/cloudSyncProvider';
 import { runFileBookDownload } from '@/services/sync/file/runLibrarySync';
 
 vi.mock('@/services/sync/file/runLibrarySync', () => ({
@@ -131,7 +130,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  setCachedUserPlan('free');
   vi.restoreAllMocks();
 });
 
@@ -729,7 +727,6 @@ describe('TransferManager', () => {
       });
 
       test('flags the file backend when it does not hold a book and there is no cloud copy', async () => {
-        setCachedUserPlan('plus');
         useSettingsStore.setState({
           settings: {
             version: 1,
@@ -819,7 +816,6 @@ describe('TransferManager', () => {
       const book = makeBook({ uploadedAt: 1000 });
       const appService = makeAppService();
       const updateBook = vi.fn();
-      setCachedUserPlan('plus');
       useSettingsStore.setState({
         settings: {
           ...useSettingsStore.getState().settings,
@@ -856,7 +852,6 @@ describe('TransferManager', () => {
       const book = makeBook({ uploadedAt: 1000 });
       const appService = makeAppService();
       const updateBook = vi.fn();
-      setCachedUserPlan('plus');
       useSettingsStore.setState({
         settings: {
           version: 1,

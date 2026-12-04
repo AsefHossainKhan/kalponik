@@ -1,6 +1,6 @@
 import type { TTSWordBoundary } from '@/libs/edgeTTS';
 import { getKalponikVoiceAPIBaseUrl } from '@/services/environment';
-import { getAccessToken, getSubscriptionPlan, isVoiceTierInPlan } from '@/utils/access';
+import { getAccessToken } from '@/utils/access';
 import { fetchWithAuth } from '@/utils/fetch';
 import { readNDJSON } from '@/utils/ndjson';
 import { estimateSentenceSeconds } from '../ttsDuration';
@@ -57,7 +57,7 @@ const QUOTA_RECHECK_MS = 60_000;
 // notice: a download refuses many sentences at once.
 const QUOTA_NOTICE_MS = 5_000;
 // Route codes that will fail again for the same sentences.
-const PERMANENT_CODES = new Set(['UNKNOWN_VOICE', 'VOICE_TIER_REQUIRED', 'INVALID_INPUT']);
+const PERMANENT_CODES = new Set(['UNKNOWN_VOICE', 'NOT_ENABLED', 'INVALID_INPUT']);
 // Job codes worth submitting the window again for: another device of the user
 // cancelled the shared job, or its result is gone.
 const RESUBMIT_CODES = new Set(['CANCELLED', 'NOT_FOUND']);
@@ -204,19 +204,17 @@ export class KalponikVoiceProvider implements SpeechProvider {
     return this.#voices;
   }
 
-  // Available to every reader, on any plan: a voice the plan lacks is listed
-  // disabled and gated only when it is picked or played.
+  // Listed for every reader; greyed out while the operator leaves the voices off.
   async init(): Promise<boolean> {
     // A new session (or day) may have fresh quota.
     this.#quotaExhaustedAt = 0;
-    this.#voices = null; // the next listing asks again (plan or catalog may change)
+    this.#voices = null; // the next listing asks again (the catalog may change)
     return true;
   }
 
-  // Plus voices before Pro ones, each by name.
+  // By name.
   compareVoices(a: TTSVoice, b: TTSVoice): number {
-    const rank = (voice: TTSVoice) => (voice.tier === 'pro' ? 1 : 0);
-    return rank(a) - rank(b) || a.name.localeCompare(b.name);
+    return a.name.localeCompare(b.name);
   }
 
   // Boots a worker when the voice picker opens; once per provider.
@@ -325,34 +323,33 @@ export class KalponikVoiceProvider implements SpeechProvider {
     this.#entries.clear();
   }
 
-  // Every offered voice, for readers on any plan: the ones the plan lacks stay
-  // listed but disabled, so the picker shows what an upgrade unlocks. The
-  // service is always on: the last list the server gave answers at once and
-  // outlives any failed or slow request (offline, cold server).
+  // Every offered voice, disabled while the operator leaves the voices off.
+  // The last list the server gave answers at once and outlives any failed or
+  // slow request (offline, cold server).
   async #fetchVoices(): Promise<TTSVoice[]> {
     const token = await getAccessToken();
     const refreshed = this.#fetchCatalog(token);
-    const catalog = readSavedCatalog() ?? (await refreshed) ?? [];
-    const plan = token ? getSubscriptionPlan(token) : 'free';
-    return catalog.map((voice) =>
-      voice.tier && isVoiceTierInPlan(voice.tier, plan) ? voice : { ...voice, disabled: true },
-    );
+    return readSavedCatalog() ?? (await refreshed) ?? [];
   }
 
   // The server's list, saved for next time; null when it could not say.
   async #fetchCatalog(token: string | null): Promise<TTSVoice[] | null> {
-    const url = `${getKalponikVoiceAPIBaseUrl()}/tts/kalponik?all=1`;
+    const url = `${getKalponikVoiceAPIBaseUrl()}/tts/kalponik`;
     try {
-      // Signed in, the server answers even before it knows `all` (with the
-      // plan's voices); signed out, the catalog needs no auth.
       const res = token ? await fetchWithAuth(url, { method: 'GET' }) : await fetch(url);
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
         throw new Error(typeof body?.error === 'string' ? body.error : `HTTP ${res.status}`);
       }
-      const data = (await res.json()) as { voices?: TTSVoice[] };
+      const data = (await res.json()) as { voices?: TTSVoice[]; enabled?: boolean };
+      const disabled = data.enabled !== true;
       const voices = Array.isArray(data.voices)
-        ? data.voices.map(({ id, name, lang, tier }) => ({ id, name, lang, tier }))
+        ? data.voices.map(({ id, name, lang }) => ({
+            id,
+            name,
+            lang,
+            ...(disabled && { disabled }),
+          }))
         : [];
       saveCatalog(voices);
       return voices;

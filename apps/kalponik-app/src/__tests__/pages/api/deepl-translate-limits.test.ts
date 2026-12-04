@@ -13,8 +13,7 @@ vi.mock('@opennextjs/cloudflare', () => ({
 }));
 vi.mock('@/utils/access', () => ({
   validateUserAndToken: vi.fn().mockResolvedValue({ user: { id: 'user-1' }, token: 'tok' }),
-  getSubscriptionPlan: () => 'free',
-  getDailyTranslationPlanData: () => ({ quota: 1000 }),
+  getTranslationQuota: () => 1000,
 }));
 vi.mock('@/utils/usage', () => ({
   UsageStatsManager: {
@@ -41,7 +40,10 @@ beforeEach(() => {
   getCurrentUsageMock.mockReset().mockResolvedValue(0);
   trackUsageMock.mockReset().mockResolvedValue(100);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe('DeepL translate request limits', () => {
   it.each([
@@ -91,5 +93,23 @@ describe('DeepL translate request limits', () => {
     expect(trackUsageMock).toHaveBeenCalledTimes(1);
     const { translations } = res.json.mock.calls[0]![0] as { translations: { text: string }[] };
     expect(translations.map((t) => t.text)).toEqual(['ok', '', 'ok']);
+  });
+
+  it('uses the DeepL Pro API for everyone when a Pro key is set', async () => {
+    vi.stubEnv('DEEPL_PRO_API_KEYS', 'pro-key');
+    vi.stubEnv('DEEPL_PRO_API', '');
+    const fetchMock = vi.fn().mockImplementation(async () => deeplResponse());
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await call({ text: ['hello'], target_lang: 'EN' });
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(String(fetchMock.mock.calls[0]![0])).toBe('https://api.deepl.com/v2/translate');
+  });
+
+  it('uses the DeepL Free API when no Pro key is set', async () => {
+    vi.stubEnv('DEEPL_PRO_API_KEYS', '');
+    const fetchMock = vi.fn().mockImplementation(async () => deeplResponse());
+    vi.stubGlobal('fetch', fetchMock);
+    await call({ text: ['hello'], target_lang: 'EN' });
+    expect(String(fetchMock.mock.calls[0]![0])).not.toBe('https://api.deepl.com/v2/translate');
   });
 });

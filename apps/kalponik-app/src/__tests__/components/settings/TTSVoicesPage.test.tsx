@@ -43,12 +43,11 @@ const VOICES: Record<string, TTSVoicesGroup[]> = {
       name: 'Kalponik Voice',
       engine: 'kalponik-tts',
       voices: [
-        { id: 'kokoro:af_heart', name: 'Heart', lang: 'en-US', tier: 'plus', gender: 'female' },
+        { id: 'kokoro:af_heart', name: 'Heart', lang: 'en-US', gender: 'female' },
         {
           id: 'omnivoice:ethan',
           name: 'Ethan',
           lang: 'en-US',
-          tier: 'pro',
           gender: 'male',
           disabled: true,
         },
@@ -117,13 +116,14 @@ describe('TTSVoicesPage', () => {
     expect(TTSUtils.getDefaultVoice('en')?.voiceId).toBe('en-GB-RyanNeural');
   });
 
-  it('a voice the plan lacks can be previewed but leads to the plans to be chosen', async () => {
+  it('a disabled voice can be neither chosen nor previewed', async () => {
     renderPage();
-    fireEvent.click(await screen.findByText('Ethan'));
-    expect(state.push).toHaveBeenCalledWith(expect.stringMatching(/^\/user/));
+    const ethan = (await screen.findByText('Ethan')).closest('button')!;
+    expect(ethan.disabled).toBe(true);
+    fireEvent.click(ethan);
     expect(TTSUtils.getDefaultVoice('en')).toBeNull();
-    fireEvent.click(screen.getByLabelText('Preview Ethan'));
-    await waitFor(() => expect(state.play).toHaveBeenCalled());
+    expect(state.push).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('Preview Ethan')).toBeNull();
   });
 
   it('from the library, a preview reads a sample in the voice’s own language', async () => {

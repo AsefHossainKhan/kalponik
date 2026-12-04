@@ -12,20 +12,20 @@ const provider: SpeechProvider = {
   label: 'Locked',
   init: async () => true,
   getAllVoices: async () => [
-    { id: 'pro-1', name: 'Pro', lang: 'en-US', tier: 'pro', disabled: true },
-    { id: 'plus-1', name: 'Plus', lang: 'en-US', tier: 'plus' },
+    { id: 'off-1', name: 'Off', lang: 'en-US', disabled: true },
+    { id: 'on-1', name: 'Zed', lang: 'en-US' },
   ],
   synthesize: async () => ({ audio: new ArrayBuffer(0), boundaries: [] }),
 };
 
-describe('BufferedTTSClient with voices the plan lacks', () => {
-  it('never picks a locked voice, even a remembered one', async () => {
+describe('BufferedTTSClient with disabled voices', () => {
+  it('never picks a disabled voice, even a remembered one', async () => {
     const client = new BufferedTTSClient(provider);
     await client.init();
-    expect(await client.getVoiceIdFromLang('en')).toBe('plus-1');
-    // Remembered before a downgrade.
-    TTSUtils.setPreferredVoice('locked-test', 'en', 'pro-1');
-    expect(await client.getVoiceIdFromLang('en')).toBe('plus-1');
+    expect(await client.getVoiceIdFromLang('en')).toBe('on-1');
+    // Remembered while it could still play.
+    TTSUtils.setPreferredVoice('locked-test', 'en', 'off-1');
+    expect(await client.getVoiceIdFromLang('en')).toBe('on-1');
   });
 
   it('lists voices in the order the provider gives, when it has one', async () => {
@@ -34,6 +34,6 @@ describe('BufferedTTSClient with voices the plan lacks', () => {
       compareVoices: (a, b) => b.name.localeCompare(a.name),
     });
     await client.init();
-    expect((await client.getVoices('en'))[0]!.voices.map((v) => v.id)).toEqual(['pro-1', 'plus-1']);
+    expect((await client.getVoices('en'))[0]!.voices.map((v) => v.id)).toEqual(['on-1', 'off-1']);
   });
 });

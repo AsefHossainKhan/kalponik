@@ -35,7 +35,7 @@ vi.mock('@/store/readerStore', () => ({
 vi.mock('@/helpers/settings', () => ({ saveViewSettings: vi.fn() }));
 
 vi.mock('@/context/AuthContext', () => ({
-  // An unsigned JWT of a free plan: the premium check decodes the token.
+  // An unsigned JWT: the popup only checks that a session exists.
   useAuth: () => ({ token: 'eyJhbGciOiJub25lIn0.eyJwbGFuIjoiZnJlZSJ9.sig' }),
 }));
 

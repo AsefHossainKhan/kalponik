@@ -93,13 +93,6 @@ bucket_name = "kalponik-next-inc-cache"
 binding = "STATS_ARCHIVE_R2"
 bucket_name = "kalponik-stats-archive"
 
-# Per-event metrics for the App Store / Google Play subscription webhooks and the
-# reconciliation sweep. 100% capture, independent of the head-sampled Workers
-# Logs above. Queryable via the Analytics Engine SQL API.
-[[analytics_engine_datasets]]
-binding = "IAP_WEBHOOK_AE"
-dataset = "iap_webhooks"
-
 # Reading-statistics archive metrics. One point per compaction run: indexes
 # ['compact'], blobs [outcome, error], doubles [users_claimed, users_archived,
 # segments, rows, bytes, duration_ms, errors, commit_mismatches, orphans_swept].

@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server';
 
 const m = vi.hoisted(() => ({
   validateUserAndToken: vi.fn(),
-  getSubscriptionPlan: vi.fn(),
+  getTTSQuota: vi.fn(),
   getCatalog: vi.fn(),
   getVoiceService: vi.fn(),
   getCurrentUsage: vi.fn(),
@@ -20,7 +20,7 @@ const m = vi.hoisted(() => ({
 vi.mock('@/utils/access', async (orig) => ({
   ...(await orig<typeof import('@/utils/access')>()),
   validateUserAndToken: m.validateUserAndToken,
-  getSubscriptionPlan: m.getSubscriptionPlan,
+  getTTSQuota: m.getTTSQuota,
 }));
 vi.mock('@/libs/kalponikVoice/catalog', async (orig) => ({
   ...(await orig<typeof import('@/libs/kalponikVoice/catalog')>()),
@@ -41,6 +41,7 @@ import { DELETE, GET } from '@/app/api/tts/kalponik/jobs/[id]/route';
 const CATALOG = [
   { id: 'kokoro:af_heart', engine: 'kokoro', name: 'Heart', langs: ['en-US'] },
   { id: 'omnivoice:clara', engine: 'omnivoice', name: 'Clara', langs: ['en-US'] },
+  { id: 'qwen3:serena', engine: 'qwen3', name: 'Serena', langs: ['en-US'] },
 ];
 const JOB_ID = 'a'.repeat(32);
 
@@ -63,7 +64,7 @@ const params = (id = JOB_ID) => ({ params: Promise.resolve({ id }) });
 beforeEach(() => {
   for (const fn of [
     m.validateUserAndToken,
-    m.getSubscriptionPlan,
+    m.getTTSQuota,
     m.getCatalog,
     m.getVoiceService,
     m.getCurrentUsage,
@@ -73,7 +74,7 @@ beforeEach(() => {
     fn.mockReset();
   }
   m.validateUserAndToken.mockResolvedValue({ user: { id: 'user-1' }, token: 'tok' });
-  m.getSubscriptionPlan.mockReturnValue('pro');
+  m.getTTSQuota.mockReturnValue(1_000_000);
   m.getCatalog.mockResolvedValue(CATALOG);
   m.getVoiceService.mockResolvedValue(m.service);
   m.getCurrentUsage.mockResolvedValue(1_000);
@@ -108,12 +109,20 @@ describe('POST /jobs', () => {
     );
   });
 
-  it('refuses listen windows and plan-locked voices', async () => {
+  it('refuses listen windows and voices that are not offered', async () => {
     let res = await POST(request('POST', '', { ...download(seg('s0')), lane: 'listen' }));
     expect(res.status).toBe(400);
-    m.getSubscriptionPlan.mockReturnValue('plus');
-    res = await POST(request('POST', '', download(seg('s0', 'Hi.', 'omnivoice:clara'))));
+    res = await POST(request('POST', '', download(seg('s0', 'Hi.', 'qwen3:serena'))));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'UNKNOWN_VOICE' });
+    expect(m.service.submitJob).not.toHaveBeenCalled();
+  });
+
+  it('403s NOT_ENABLED while the daily allowance is zero', async () => {
+    m.getTTSQuota.mockReturnValue(0);
+    const res = await POST(request('POST', '', download(seg('s0'))));
     expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'NOT_ENABLED' });
     expect(m.service.submitJob).not.toHaveBeenCalled();
   });
 
@@ -162,7 +171,6 @@ describe('GET /jobs/:id', () => {
     expect(m.service.takeResult).toHaveBeenCalledWith(JOB_ID, 'user-1');
     await vi.waitFor(() =>
       expect(m.trackUsage).toHaveBeenCalledWith('user-1', 'tts_chars', 12, {
-        plan: 'pro',
         lane: 'download',
         segments: 2,
       }),

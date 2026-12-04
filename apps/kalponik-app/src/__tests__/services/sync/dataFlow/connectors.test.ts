@@ -26,7 +26,6 @@ const h = vi.hoisted(() => ({ tauri: false, web: false }));
 const context = (overrides: Partial<ConnectorContext> = {}): ConnectorContext => ({
   settings: {} as SystemSettings,
   signedIn: false,
-  plan: 'free',
   envConfig: {} as EnvConfigType,
   absServers: [],
   opdsCatalogs: [],
@@ -149,7 +148,6 @@ describe('getFlowConnectors', () => {
   it('keeps showing web Google Drive when its token is gone, as needing attention', async () => {
     h.web = true;
     const ctx = context({
-      plan: 'plus',
       settings: settings({ googleDrive: { enabled: true } }),
     });
 
@@ -202,7 +200,6 @@ describe('getFlowConnectors', () => {
 
   it('shows what a file backend is set to carry', () => {
     const ctx = context({
-      plan: 'pro',
       settings: settings({
         webdav: { enabled: true, syncNotes: false, syncBooks: true, strategy: 'send' },
       }),

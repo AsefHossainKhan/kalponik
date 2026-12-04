@@ -70,7 +70,7 @@ describe('custom translators in the registry and useTranslator', () => {
     getFromCacheMock.mockReset().mockResolvedValue(null);
     storeInCacheMock.mockReset().mockResolvedValue(undefined);
     isTauriMock.mockReturnValue(false);
-    auth.token = sessionToken({ plan: 'plus' });
+    auth.token = sessionToken({ sub: 'u1' });
     useCustomTranslatorStore.setState({ translators: [llm, deepl], prompts: [], loaded: true });
   });
 
@@ -82,7 +82,7 @@ describe('custom translators in the registry and useTranslator', () => {
   it('greys out the DeepL type on web and enables it in the app', () => {
     const web = getTranslators().find((t) => t.name === 'custom:dl')!;
     expect(web.disabled).toBe(true);
-    expect(getTranslatorDisplayLabel(web, true, true, (s) => s)).toBe('My DeepL (App only)');
+    expect(getTranslatorDisplayLabel(web, true, (s) => s)).toBe('My DeepL (App only)');
     isTauriMock.mockReturnValue(true);
     useCustomTranslatorStore.setState({ translators: [llm, { ...deepl, updatedAt: 2 }] });
     expect(getTranslators().find((t) => t.name === 'custom:dl')!.disabled).toBe(false);
@@ -110,27 +110,15 @@ describe('custom translators in the registry and useTranslator', () => {
     expect(result.current.translator!.name.startsWith('custom:')).toBe(false);
   });
 
-  it('marks custom translators premium-only and keeps them from free users', () => {
+  it('offers custom translators to every account, with a plain label', () => {
     const custom = getTranslators().find((t) => t.name === 'custom:llm')!;
-    expect(custom.premiumRequired).toBe(true);
-    expect(isTranslatorAvailable(custom, true, true)).toBe(true);
-    expect(isTranslatorAvailable(custom, true, false)).toBe(false);
-    expect(getTranslatorDisplayLabel(custom, true, false, (s) => s)).toBe('My LLM (Premium)');
-    const builtIn = getTranslators().find((t) => t.name === 'google')!;
-    expect(isTranslatorAvailable(builtIn, true, false)).toBe(true);
+    expect(isTranslatorAvailable(custom, true)).toBe(true);
+    expect(getTranslatorDisplayLabel(custom, true, (s) => s)).toBe('My LLM');
   });
 
-  it('falls back to a built-in translator for a free user who picked a custom one', async () => {
-    auth.token = sessionToken({ plan: 'free' });
-    const { result } = renderHook(() => useTranslator({ provider: 'custom:llm' }));
-    await waitFor(() => expect(result.current.translator).toBeDefined());
-    expect(result.current.translator!.name.startsWith('custom:')).toBe(false);
-  });
-
-  it('falls back to a built-in translator when signed out', async () => {
+  it('keeps a picked custom translator when signed out (it uses its own key)', async () => {
     auth.token = null;
     const { result } = renderHook(() => useTranslator({ provider: 'custom:llm' }));
-    await waitFor(() => expect(result.current.translator).toBeDefined());
-    expect(result.current.translator!.name.startsWith('custom:')).toBe(false);
+    await waitFor(() => expect(result.current.translator?.name).toBe('custom:llm'));
   });
 });

@@ -10,9 +10,9 @@ import { createFileSyncDestination } from './fileSyncDestination';
 import type { BookDataDestination } from './types';
 
 /**
- * Where a book's data syncs right now: every enabled file-sync backend
- * (unless the plan has them paused, #4959), and Kalponik Cloud when Books sync
- * runs through it and the book may be uploaded there. `uploadedAt` only rules
+ * Where a book's data syncs right now: every enabled file-sync backend, and
+ * Kalponik Cloud when Books sync runs through it and the book may be uploaded
+ * there. `uploadedAt` only rules
  * out a local book: it is also set for a book a file-sync backend holds, so the
  * Kalponik Cloud destination checks for the book file itself. Empty with the
  * Book Data category off.
@@ -30,11 +30,9 @@ export const getBookDataDestinations = async (
   if (gate.kalponik && isSyncCategoryEnabled('book') && book?.uploadedAt && (await getUserID())) {
     destinations.push(createKalponikCloudDestination(appService));
   }
-  if (!gate.paused) {
-    for (const backend of gate.backends) {
-      const provider = await createFileSyncProvider(backend, settings).catch(() => null);
-      if (provider) destinations.push(createFileSyncDestination(backend, provider));
-    }
+  for (const backend of gate.backends) {
+    const provider = await createFileSyncProvider(backend, settings).catch(() => null);
+    if (provider) destinations.push(createFileSyncDestination(backend, provider));
   }
   return destinations;
 };

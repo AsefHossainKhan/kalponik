@@ -263,7 +263,7 @@ describe('voices', () => {
     expect(h.warmup).toHaveBeenCalledTimes(1);
   });
 
-  test('shows the Kalponik group greyed out to readers whose plan lacks it', async () => {
+  test('shows the Kalponik group greyed out while the operator leaves it off', async () => {
     h.kalponikVoices = KALPONIK_VOICES.map((voice) => ({ ...voice, disabled: true }));
     await controller.init();
     const locked = KALPONIK_VOICES.map((voice) => ({ ...voice, disabled: true }));
@@ -287,7 +287,7 @@ describe('book language', () => {
     expect(TTSUtils.setPreferredClient).not.toHaveBeenCalled();
   });
 
-  test('a remembered Kalponik choice yields to Edge when the plan lacks every voice', async () => {
+  test('a remembered Kalponik choice yields to Edge when every voice is off', async () => {
     h.kalponikVoices = KALPONIK_VOICES.map((voice) => ({ ...voice, disabled: true }));
     vi.mocked(TTSUtils.getPreferredClient).mockReturnValue('kalponik-tts');
     await controller.init();
@@ -357,7 +357,7 @@ describe('setVoice', () => {
     expect(kalponik().setVoice).toHaveBeenCalledWith('kokoro:af_heart');
   });
 
-  test('a voice the plan lacks never selects Kalponik Voice', async () => {
+  test('a disabled voice never selects Kalponik Voice', async () => {
     h.kalponikVoices = [
       ...KALPONIK_VOICES,
       { id: 'omnivoice:clara', name: 'Clara', lang: 'en-US', disabled: true },
@@ -422,7 +422,7 @@ describe('custom TTS services', () => {
     expect(groups.map((g) => g.id)).toEqual(['custom-tts:svc', 'kalponik-tts', 'edge-tts']);
   });
 
-  test('are hidden when unavailable (free plan, no services)', async () => {
+  test('are hidden when unavailable (no services)', async () => {
     h.customInit = false;
     await controller.init();
     const groups = await controller.getVoices('en');

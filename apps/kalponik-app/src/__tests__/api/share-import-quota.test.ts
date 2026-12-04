@@ -7,12 +7,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // after the row is live, as /api/storage/upload does; the token's usage claim
 // is frozen when the token is minted.
 
-const getStoragePlanDataMock = vi.fn();
+const getStorageQuotaDataMock = vi.fn();
 const copyObjectMock = vi.fn();
 
 vi.mock('@/utils/access', () => ({
   validateUserAndToken: vi.fn().mockResolvedValue({ user: { id: 'user-1' }, token: 'tok' }),
-  getStoragePlanData: (...a: unknown[]) => getStoragePlanDataMock(...a),
+  getStorageQuotaData: (...a: unknown[]) => getStorageQuotaDataMock(...a),
   STORAGE_QUOTA_GRACE_BYTES: 0,
 }));
 vi.mock('@/utils/object', () => ({
@@ -123,7 +123,7 @@ beforeEach(() => {
   db.planError = null;
   copyObjectMock.mockReset().mockResolvedValue(undefined);
   // A stale snapshot: the token claims the account is empty.
-  getStoragePlanDataMock.mockReset().mockReturnValue({ usage: 0, quota: 1000 });
+  getStorageQuotaDataMock.mockReset().mockReturnValue({ usage: 0, quota: 1000 });
 });
 
 describe('POST /api/share/[token]/import — quota', () => {
@@ -177,7 +177,7 @@ describe('POST /api/share/[token]/import — quota', () => {
 
   it('falls back to the token claim without a plans table', async () => {
     db.planError = { code: 'PGRST205', message: 'no table' };
-    getStoragePlanDataMock.mockReturnValue({ usage: 950, quota: 1000 });
+    getStorageQuotaDataMock.mockReturnValue({ usage: 950, quota: 1000 });
 
     const res = await importShare();
 

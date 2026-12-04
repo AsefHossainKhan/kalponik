@@ -21,9 +21,6 @@ vi.mock('@/context/EnvContext', () => ({
   }),
 }));
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
-vi.mock('@/hooks/useQuotaStats', () => ({
-  useQuotaStats: () => ({ userProfilePlan: 'free', customizationPurchased: false }),
-}));
 vi.mock('@/services/localsend/devicePrefs', () => ({
   DEFAULT_ALIAS_NAMED_KEY: "{{name}}'s Kalponik",
   getLocalSendAlias: () => 'Test Device',

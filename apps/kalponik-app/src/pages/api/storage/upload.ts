@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { createSupabaseAdminClient } from '@/utils/supabase';
 import { corsAllMethods, runMiddleware } from '@/utils/cors';
 import {
-  getStoragePlanData,
+  getStorageQuotaData,
   validateUserAndToken,
   STORAGE_QUOTA_GRACE_BYTES,
 } from '@/utils/access';
@@ -100,7 +100,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   try {
-    const { usage: claimUsage, quota } = getStoragePlanData(token);
+    const { usage: claimUsage, quota } = getStorageQuotaData(token);
     const fileKey = `${user.id}/${fileName}`;
     const supabase = createSupabaseAdminClient();
     const { data: existingRecord, error: fetchError } = await supabase

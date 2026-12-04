@@ -17,7 +17,6 @@ import {
   useCustomTranslatorStore,
 } from '@/store/customTranslatorStore';
 import { isCustomTranslatorName } from '@/services/translators/custom';
-import { isCustomTranslatorAllowed } from '@/utils/access';
 import { useTranslation } from './useTranslation';
 
 export function useTranslator({
@@ -49,10 +48,7 @@ export function useTranslator({
   }, [provider, sourceLang, targetLang]);
 
   useEffect(() => {
-    const hasPremium = isCustomTranslatorAllowed(token);
-    const availableTranslators = translators.filter((t) =>
-      isTranslatorAvailable(t, !!token, hasPremium),
-    );
+    const availableTranslators = translators.filter((t) => isTranslatorAvailable(t, !!token));
     const selectedTranslator =
       availableTranslators.find((t) => t.name === provider) || availableTranslators[0]!;
     const selectedProviderName = selectedTranslator.name as TranslatorName;
@@ -171,9 +167,7 @@ export function useTranslator({
         if (err instanceof Error && err.message.includes(ErrorCodes.DAILY_QUOTA_EXCEEDED)) {
           eventDispatcher.dispatch('toast', {
             timeout: 5000,
-            message: _(
-              'Daily translation quota reached. Upgrade your plan to continue using AI translations.',
-            ),
+            message: _('Daily translation quota reached. Try again tomorrow.'),
             type: 'error',
           });
           setSelectedProvider('azure');

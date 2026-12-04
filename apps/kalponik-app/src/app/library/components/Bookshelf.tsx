@@ -968,7 +968,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     const books = downloadableBooks;
     if (books.length === 0 && absOfflineBooks.length === 0) return;
     handleSetSelectMode(false);
-    // The library page owns the premium gate (useAbsOfflineDownload).
+    // The library page queues the download (useAbsOfflineDownload).
     if (absOfflineBooks.length > 0) {
       eventDispatcher.dispatch('abs-offline-download', { books: absOfflineBooks });
     }
