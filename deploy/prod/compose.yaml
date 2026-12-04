@@ -8,8 +8,10 @@
 # name over its Docker network (NGINX_PROXY_NETWORK); see nginx-vhost.conf
 # and SELF-HOSTING.md. Both are also published on 127.0.0.1 for local checks.
 #
-# The web image is built on a PC (a Next.js build wants more memory than a
-# small server has) and loaded with `docker load`; see build-web-image.sh.
+# The web image is never built on the server (a Next.js build wants more
+# memory than a small server has). Either GitHub Actions builds it and pushes
+# it to GHCR, and the server pulls it, or you build it on a PC and
+# `docker load` it; SELF-HOSTING.md §4. KALPONIK_WEB_IMAGE names it.
 
 name: kalponik
 
@@ -17,7 +19,9 @@ services:
   web:
     image: ${KALPONIK_WEB_IMAGE:-kalponik-web:latest}
     container_name: kalponik-web
-    pull_policy: never
+    # missing: use the local image, pull only if it isn't there (GHCR).
+    # Set never for a loaded image, so `docker compose pull` leaves it alone.
+    pull_policy: ${KALPONIK_WEB_PULL_POLICY:-missing}
     restart: unless-stopped
     mem_limit: 1g
     ports:

@@ -27,7 +27,7 @@ Everything in this guide lives in [`deploy/prod/`](deploy/prod) and
 1. [What you need](#1-what-you-need)
 2. [Supabase](#2-supabase)
 3. [Configure the server's `.env`](#3-configure-the-servers-env)
-4. [Build the web image](#4-build-the-web-image)
+4. [Get the web image](#4-get-the-web-image)
 5. [Start the stack and set up Garage](#5-start-the-stack-and-set-up-garage)
 6. [Reverse proxy routes](#6-reverse-proxy-routes)
 7. [Check it and sign in](#7-check-it-and-sign-in)
@@ -46,15 +46,17 @@ Everything in this guide lives in [`deploy/prod/`](deploy/prod) and
   `kalponik.your-domain.duckdns.org`. The app is served at the root of that
   host and the book files under `/kalponik-books/` on the same host. (To share
   one host with other things instead, build with a base path such as
-  `/kalponik`; see [§4](#4-build-the-web-image).)
+  `/kalponik`; see [§4](#4-get-the-web-image).)
 - **A reverse proxy with TLS** on that server, for example nginx with a
   Let's Encrypt certificate. The examples here are nginx; Caddy or Traefik
   work too if they forward paths unchanged (see [§6](#6-reverse-proxy-routes)).
 - **A free [Supabase](https://supabase.com) project.** No card needed.
-- **A PC to build on** with Git, Docker, Node 24 and pnpm. The web image is
-  built there, not on the server: a Next.js build wants more memory than a
-  small server has. For the Android app you also need the Rust, Java 17 and
-  Android SDK/NDK toolchains (see [§9](#9-your-own-android-apk)).
+- **Somewhere to build the web image**, not the server: a Next.js build wants
+  more memory than a small server has. Either GitHub Actions in your own fork
+  (free, pushes to GitHub's container registry) or a PC with Git, Docker,
+  Node 24 and pnpm; see [§4](#4-get-the-web-image). For the Android app you
+  also need the Rust, Java 17 and Android SDK/NDK toolchains on a PC, or
+  GitHub Actions again (see [§9](#9-your-own-android-apk)).
 
 Get the code, with submodules:
 
@@ -202,9 +204,48 @@ Then fill in `.env`. Every key:
 | `KALPONIK_KEEPALIVE_INTERVAL_HOURS` | Optional, hours between keep-awake pings, default `24` (1 to 576). |
 | `KALPONIK_WEB_PORT` | Host port for the web app, bound to `127.0.0.1` only (default `47811`). Used by `check.sh` and host-mode proxies. |
 | `KALPONIK_S3_PORT` | Host port for Garage's S3 API, `127.0.0.1` only (default `47812`). |
-| `KALPONIK_WEB_IMAGE` | The image to run, default `kalponik-web:latest`. Pin a dated tag from [§4](#4-build-the-web-image) to make rollbacks easy. |
+| `KALPONIK_WEB_IMAGE` | The image to run: `ghcr.io/<you>/kalponik-web:latest` from GitHub, or `kalponik-web:latest` built on a PC ([§4](#4-get-the-web-image)). Pin a dated tag to make rollbacks easy. |
+| `KALPONIK_WEB_PULL_POLICY` | `missing` (default) for a registry image, `never` for one loaded with `docker load`. |
 
-## 4. Build the web image
+## 4. Get the web image
+
+Pick one. Either way, nothing but the base path is baked in: Supabase, S3 and
+the public origin are read at runtime from the server's `.env` (the browser
+gets them from `/runtime-config.js`), so one image works for any domain. Both
+tag each build `<date>-<commit>` and `latest`.
+
+### 4.1 Let GitHub build it (GHCR)
+
+[`.github/workflows/kalponik-web.yml`](.github/workflows/kalponik-web.yml)
+builds the image on every push to `main` that touches the web app (or by hand
+from the Actions tab) and pushes it to `ghcr.io/<your-github-user>/kalponik-web`.
+In your fork, turn on Actions; no secrets are needed for the build.
+
+The package starts out private. Either make it public (the package's
+settings on GitHub), or log the server in once with a
+[personal access token](https://github.com/settings/tokens) that has only
+`read:packages`:
+
+```bash
+echo <token> | docker login ghcr.io -u <your-github-user> --password-stdin
+```
+
+In the server's `.env`, set
+`KALPONIK_WEB_IMAGE=ghcr.io/<your-github-user>/kalponik-web:latest` and remove
+`KALPONIK_WEB_PULL_POLICY=never` (or set it to `missing`).
+
+To have the server pick up new images on its own, use any tool that redeploys
+a compose stack when its image changes: the maintainer runs
+[Komodo](https://komo.do), which the workflow's last step pings through a
+webhook (set the repository secrets `KOMODO_KALPONIK_WEBHOOK_URL`, your
+stack's webhook address, and `KOMODO_KALPONIK_WEBHOOK_SECRET`; unset, the step
+is skipped). Without one, update
+by hand ([§10](#10-running-it)).
+
+For a sub-path, change `KALPONIK_BASE_PATH=` in the workflow's build args
+(see 4.2).
+
+### 4.2 Build it on a PC
 
 On your PC, from the repo root:
 
@@ -213,10 +254,7 @@ sh deploy/prod/build-web-image.sh
 ```
 
 It builds the app to be served at the root of its host and writes
-`deploy/prod/dist/kalponik-web-<date>-<commit>.tar.gz`. Nothing else is baked
-in: Supabase, S3 and the public origin are read at runtime from the server's
-`.env` (the browser gets them from `/runtime-config.js`), so one image works
-for any domain.
+`deploy/prod/dist/kalponik-web-<date>-<commit>.tar.gz`.
 
 To serve it under a sub-path of a shared host instead, bake the base path in:
 `KALPONIK_BASE_PATH=/kalponik sh deploy/prod/build-web-image.sh`. Then the
@@ -230,6 +268,9 @@ Copy it over and load it:
 scp deploy/prod/dist/kalponik-web-*.tar.gz you@your-server:~/kalponik/
 ssh you@your-server 'cd ~/kalponik && gunzip -c kalponik-web-*.tar.gz | docker load'
 ```
+
+Keep `KALPONIK_WEB_IMAGE=kalponik-web:latest` (or a dated tag) and
+`KALPONIK_WEB_PULL_POLICY=never` in the server's `.env`.
 
 ## 5. Start the stack and set up Garage
 
@@ -472,9 +513,12 @@ The tag sets the version, and each tag must be higher than the last.
 - **Backups.** Back up `GARAGE_DATA_DIR` and `GARAGE_META_DIR` together (the
   books and Garage's index of them). The free Supabase tier has no
   downloadable backups; use `pg_dump` with the session pooler URL.
-- **Update the web app:** pull, build a new image ([§4](#4-build-the-web-image)),
-  `docker load` it, set `KALPONIK_WEB_IMAGE` to the new tag, `docker compose up -d`.
-  Run `supabase/apply-schema.sh` first if the update adds migrations.
+- **Update the web app.** Run `supabase/apply-schema.sh` first if the update
+  adds migrations. Then, with a GHCR image ([§4.1](#41-let-github-build-it-ghcr)):
+  `docker compose pull web && docker compose up -d` (or let your redeploy tool
+  do it). With an image built on a PC ([§4.2](#42-build-it-on-a-pc)): build a
+  new one, `docker load` it, set `KALPONIK_WEB_IMAGE` to the new tag,
+  `docker compose up -d`.
 - **Update the Android app:** build with the same key and a higher version,
   and install over the old one.
 - **If the data disk is remounted**, restart Garage

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Build the Kalponik web image on a PC and save it for the server.
 # A small server can't build Next.js comfortably, so the image is built here and moved over with `docker load`.
+# The other way is GitHub Actions + GHCR (.github/workflows/kalponik-web.yml); SELF-HOSTING.md §4.
 #
 # Usage, from the repo root, submodules initialised:
 #   sh deploy/prod/build-web-image.sh

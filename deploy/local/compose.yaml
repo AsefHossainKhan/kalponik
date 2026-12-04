@@ -1,7 +1,7 @@
 # Kalponik local dev stack: book storage (Garage, S3-compatible) + nginx.
 #
 # Mirrors the production layout, but on one port:
-#   http://localhost:47810/kalponik/        -> Kalponik web (runs on the host, port 47811)
+#   http://localhost:47810/                 -> Kalponik web (runs on the host, port 47811)
 #   http://localhost:47810/kalponik-books/  -> Garage S3 API, passed through unchanged
 #
 # Auth + database are the hosted Supabase project, so they are not in here.

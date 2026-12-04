@@ -1,9 +1,16 @@
 # Kalponik: build the self-hosted web image and push it to GHCR.
 #
-# Replaces building on the PC with deploy/prod/build-web-image.sh: same build
-# target and build args, so the image is the same. The home server pulls
-# ghcr.io/asefhossainkhan/kalponik-web:latest (private package) and Komodo
-# redeploys it: the last step pings Komodo's webhook, and Komodo also polls.
+# One of the two ways to get the web image (SELF-HOSTING.md §4); the other is
+# deploy/prod/build-web-image.sh on a PC. Same build target and build args, so
+# the image is the same. It is pushed to ghcr.io/<repo owner>/kalponik-web, so
+# a fork pushes to its own package.
+#
+# The maintainer's server pulls :latest (a private package) through Komodo:
+# the last step pings Komodo's webhook, and Komodo also polls. The webhook's
+# address and secret are repository secrets (KOMODO_KALPONIK_WEBHOOK_URL,
+# KOMODO_KALPONIK_WEBHOOK_SECRET), so the server's address stays out of the
+# repo and the logs. In a fork, leave them unset (the step is then skipped) or
+# set them for your own Komodo stack.
 #
 # Runs on a push to main that can change the web app (Android/Rust-only and docs
 # changes are skipped to save Actions minutes), or by hand from the Actions tab.
@@ -30,9 +37,6 @@ concurrency:
   group: kalponik-web
   cancel-in-progress: true
 
-env:
-  IMAGE: ghcr.io/asefhossainkhan/kalponik-web
-
 jobs:
   image:
     runs-on: ubuntu-latest
@@ -49,9 +53,12 @@ jobs:
           packages/foliate-js packages/simplecc-wasm packages/js-mdict
           apps/kalponik-app/src-tauri/plugins/tauri-plugin-turso
 
-      - name: Tag
+      # GHCR names must be lowercase; the owner's login may not be.
+      - name: Image name and tag
         id: tag
-        run: echo "tag=$(date -u +%Y%m%d)-${GITHUB_SHA::9}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/kalponik-web" >> "$GITHUB_ENV"
+          echo "tag=$(date -u +%Y%m%d)-${GITHUB_SHA::9}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -79,21 +86,26 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # Tell Komodo on the home server to redeploy kalponik now (it would also
-      # notice the new :latest on its own within ~15 min). Signed like a GitHub
-      # webhook with the kalponik stack's own secret; skipped if the secret isn't
-      # set, and never fails the build.
+      # Tell Komodo to redeploy the kalponik stack now (it would also notice the
+      # new :latest on its own within ~15 min). Signed like a GitHub webhook
+      # with the stack's own secret; skipped unless both secrets are set, and
+      # never fails the build. curl's output is dropped: its errors would print
+      # the server's host name, which GitHub's secret masking doesn't cover.
       - name: Redeploy on the home server
         continue-on-error: true
         env:
+          URL: ${{ secrets.KOMODO_KALPONIK_WEBHOOK_URL }}
           SECRET: ${{ secrets.KOMODO_KALPONIK_WEBHOOK_SECRET }}
         run: |
-          if [ -z "$SECRET" ]; then echo "KOMODO_KALPONIK_WEBHOOK_SECRET not set; Komodo will pick the image up on its next poll."; exit 0; fi
+          if [ -z "$URL" ] || [ -z "$SECRET" ]; then echo "Komodo webhook secrets not set; Komodo will pick the image up on its next poll."; exit 0; fi
           body='{"ref":"refs/heads/main"}'
           sig=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$SECRET" | awk '{print $2}')
-          curl -fsS -m 30 -X POST https://komodo.asroy.duckdns.org/listener/github/stack/kalponik/deploy \
-            -H 'content-type: application/json' -H "x-hub-signature-256: sha256=$sig" -d "$body"
-          echo "Komodo redeploy requested."
+          if curl -fsS -m 30 -o /dev/null -X POST "$URL" \
+            -H 'content-type: application/json' -H "x-hub-signature-256: sha256=$sig" -d "$body" 2>/dev/null; then
+            echo "Komodo redeploy requested."
+          else
+            echo "::warning::Komodo redeploy request failed (curl exit $?); Komodo will pick the image up on its next poll."
+          fi
 
       - name: Summary
         run: echo "Pushed \`${{ env.IMAGE }}:${{ steps.tag.outputs.tag }}\` and \`:latest\`" >> "$GITHUB_STEP_SUMMARY"
