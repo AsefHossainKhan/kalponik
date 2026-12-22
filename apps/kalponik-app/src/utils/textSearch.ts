@@ -28,16 +28,25 @@ export const findRegexMatches = (text: string, regex: RegExp, limit = Infinity):
 
 // Soft hyphens (U+00AD) are invisible line-break hints, and tools like
 // Calibre's Polish EPUB put them inside most words, so search ignores them:
-// match on the text without them, then map spans back with `toSource`.
+// match on the text without them, then map spans back with `toSource`. One at
+// a line end hides the line break too: the word goes on in the next line.
 // Returns null when the text has none.
 export const stripSoftHyphens = (text: string) => {
   if (!text.includes('\u00AD')) return null;
   const offsets: number[] = [];
-  for (let index = 0; index < text.length; index++) {
-    if (text.charCodeAt(index) !== 0xad) offsets.push(index);
+  let kept = '';
+  let cursor = 0;
+  const keep = (end: number) => {
+    kept += text.slice(cursor, end);
+    for (; cursor < end; cursor++) offsets.push(cursor);
+  };
+  for (const hidden of text.matchAll(/\u00AD(?:\s*\n\s*)?/g)) {
+    keep(hidden.index);
+    cursor = hidden.index + hidden[0].length;
   }
+  keep(text.length);
   return {
-    text: text.replace(/\u00AD/g, ''),
+    text: kept,
     toSource: ({ start, end }: TextMatch): TextMatch => ({
       start: offsets[start]!,
       end: offsets[end - 1]! + 1,

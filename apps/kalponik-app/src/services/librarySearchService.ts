@@ -193,7 +193,7 @@ const findNodeOffset = (cumulative: number[], offset: number, bias: 'left' | 'ri
 const makeExcerpt = (text: string, start: number, end: number): SearchExcerpt => {
   return {
     pre: makeContext(text, start, 'before'),
-    match: text.slice(start, end),
+    match: normalizeWhitespace(text.slice(start, end)),
     post: makeContext(text, end, 'after'),
   };
 };
@@ -234,9 +234,28 @@ const loadTextWalker = async (): Promise<TextWalker> =>
 interface PreparedSearchSection {
   key: string;
   text: string;
+  // Where each text node starts in `text`, then the total length.
   cumulative: number[];
+  // Each text node's own length: `text` can hold a line break after it.
+  lengths: number[];
   makeRange: (...args: number[]) => Range;
 }
+
+const BLOCK_TAGS = new Set(
+  (
+    'address article aside blockquote body caption center dd details dialog div dl dt fieldset ' +
+    'figcaption figure footer form h1 h2 h3 h4 h5 h6 header hr li main nav ol p pre section ' +
+    'summary table tbody td tfoot th thead tr ul'
+  ).split(' '),
+);
+
+const closestBlock = (node: Node): Element | null => {
+  let element = node.parentElement;
+  while (element && !BLOCK_TAGS.has(element.localName.toLowerCase())) {
+    element = element.parentElement;
+  }
+  return element;
+};
 
 const prepareSearchSection = (
   key: string,
@@ -245,17 +264,41 @@ const prepareSearchSection = (
 ): PreparedSearchSection => {
   let prepared: PreparedSearchSection | null = null;
   if (!textWalker) throw new Error('text walker not loaded');
+  // Lines and paragraphs end without any white space in the text itself: a PDF
+  // page puts a <br> between lines, and many books put nothing between </p>
+  // and <p>. Note where the walk crosses one so words there don't run together.
+  const breaksBefore: boolean[] = [];
+  let sawLineBreak = false;
+  let previousBlock: Element | null = null;
+  const trackBreaks = (node: Node) => {
+    const verdict = acceptNode(node);
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      if ((node as Element).localName.toLowerCase() === 'br') sawLineBreak = true;
+    } else if (verdict === NodeFilter.FILTER_ACCEPT) {
+      const block = closestBlock(node);
+      breaksBefore.push(breaksBefore.length > 0 && (sawLineBreak || block !== previousBlock));
+      sawLineBreak = false;
+      previousBlock = block;
+    }
+    return verdict;
+  };
   Array.from(
     textWalker(
       doc,
       (strings: string[], makeRange: (...args: number[]) => Range) => {
-        const text = strings.join('');
-        const cumulative = [0];
-        for (const value of strings) cumulative.push(cumulative.at(-1)! + value.length);
-        prepared = { key, text, cumulative, makeRange };
+        const cumulative: number[] = [];
+        let text = '';
+        for (const [index, value] of strings.entries()) {
+          if (breaksBefore[index] && !/\s/.test(text.slice(-1)) && !/^\s/.test(value)) text += '\n';
+          cumulative.push(text.length);
+          text += value;
+        }
+        cumulative.push(text.length);
+        const lengths = strings.map((value) => value.length);
+        prepared = { key, text, cumulative, lengths, makeRange };
         return [];
       },
-      acceptNode,
+      trackBreaks,
     ),
   );
   if (!prepared) throw new Error('Unable to prepare book section for search');
@@ -927,7 +970,10 @@ export const resolveSearchResultCfis = async (
         if (end > prepared.text.length || start >= end) return null;
         const from = findNodeOffset(prepared.cumulative, start, 'right');
         const to = findNodeOffset(prepared.cumulative, end, 'left');
-        const range = prepared.makeRange(from.index, from.offset, to.index, to.offset);
+        // An offset on an inserted line break belongs to the end of its node.
+        const clamp = ({ index, offset }: typeof from) =>
+          Math.min(offset, prepared.lengths[index] ?? 0);
+        const range = prepared.makeRange(from.index, clamp(from), to.index, clamp(to));
         return CFI.joinIndir(baseCFI, CFI.fromRange(range));
       };
       for (const position of positions) {

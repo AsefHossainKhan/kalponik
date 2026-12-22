@@ -13,6 +13,7 @@ import { BOOK_NAV_VERSION, type BookNav } from '@/services/nav';
 import { NodeDatabaseService } from '@/services/database/nodeDatabaseService';
 import { migrate } from '@/services/database/migrate';
 import { getMigrations } from '@/services/database/migrations';
+import * as CFI from 'foliate-js/epubcfi.js';
 import { BookFileNotFoundError } from '@/services/errors';
 import type { Book, BookContent, LibrarySearchConfig } from '@/types/book';
 import type { DatabaseService } from '@/types/database';
@@ -551,6 +552,64 @@ describe('searchLibraryBooks', () => {
       matchCount: 800,
       truncated: true,
     });
+    await session.close();
+  });
+
+  it('matches over line and paragraph breaks, live and from the index', async () => {
+    const book = makeBook('breaks', 'Breaks');
+    const service = makeService(new Map([['breaks', makeFile('# Breaks\ntext')]]));
+    const session = createLibrarySearchSession(service);
+    const cached = await session.open(book);
+    Object.assign(cached.bookDoc, {
+      sections: [
+        {
+          id: '0',
+          createDocument: async () => {
+            const doc = document.implementation.createHTMLDocument();
+            // Like a PDF text layer, then markup with no space between blocks.
+            doc.body.innerHTML =
+              '<div><span>at the top of the column</span><br><span>of text, inter-</span><br>' +
+              '<span>national</span></div><p>It\u2019s\n  <b>one</b> end</p><p>start two</p>';
+            return doc;
+          },
+        },
+      ],
+    });
+    const search = async (query: string, mode: LibrarySearchConfig['mode']) => {
+      const matches = [];
+      for await (const event of searchLibraryBooks(service, [book], query, {
+        config: { ...config, mode },
+        session,
+      })) {
+        if (event.type === 'result') matches.push(...event.result.subitems);
+      }
+      return matches;
+    };
+    const rangeText = async (match: Awaited<ReturnType<typeof search>>[number]) => {
+      const cfi = (await resolveSearchResultCfi(session, book, match.locator))!;
+      const doc = await cached.bookDoc.sections[0]!.createDocument();
+      const parts = CFI.parse(cfi);
+      (parts.parent ?? parts).shift();
+      return CFI.toRange(doc, parts).toString();
+    };
+
+    // The first search scans the book, the rest are served from the index.
+    for (const mode of ['contains', 'whole-words'] as const) {
+      for (const [query, expected] of [
+        ['column of text', 'columnof text'],
+        ['column', 'column'],
+        ['international', 'inter-national'],
+        ["it's one end", 'It\u2019s\n  one end'],
+        ['end start', 'endstart'],
+        ['start ', 'start'],
+      ] as const) {
+        const matches = await search(query, mode);
+        expect(matches, `${mode} "${query}"`).toHaveLength(1);
+        expect(await rangeText(matches[0]!)).toBe(expected);
+      }
+    }
+    expect((await search('column of', 'contains'))[0]!.excerpt.match).toBe('column of');
+    expect(await search('endstart', 'contains')).toEqual([]);
     await session.close();
   });
 

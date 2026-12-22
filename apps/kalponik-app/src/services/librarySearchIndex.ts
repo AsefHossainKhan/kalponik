@@ -1,7 +1,7 @@
 import type { Book } from '@/types/book';
 import type { DatabaseRow, DatabaseService } from '@/types/database';
 import type { AppService } from '@/types/system';
-import { foldValue } from '@/utils/containsSearch';
+import { foldNeedles, foldValue } from '@/utils/containsSearch';
 
 /**
  * Per-book search index/cache: `<Books>/<hash>/search.db`, beside cover.png.
@@ -12,7 +12,7 @@ import { foldValue } from '@/utils/containsSearch';
  * Bump SEARCH_INDEX_VERSION whenever text extraction or folding changes so
  * stale caches rebuild on the next search.
  */
-export const SEARCH_INDEX_VERSION = 2;
+export const SEARCH_INDEX_VERSION = 3;
 
 // Maximal folding (caseless + diacriticless) with the default locale: any
 // occurrence under any stricter search config folds into an occurrence in
@@ -256,10 +256,11 @@ export const loadSearchIndexCandidates = (
   db: DatabaseService,
   query: string,
 ): Promise<SearchIndexSection[]> => {
-  const folded = foldValue(query, FOLD_OPTIONS);
-  if (!folded) return loadSearchIndexSections(db);
+  const needles = foldNeedles(query, FOLD_OPTIONS);
+  if (!needles.length) return loadSearchIndexSections(db);
+  const matches = needles.map(() => "COALESCE(folded, text) LIKE ? ESCAPE '\\'").join(' OR ');
   return db.select<SectionRow>(
-    "SELECT idx, label, text FROM search_sections WHERE COALESCE(folded, text) LIKE ? ESCAPE '\\' ORDER BY idx",
-    [`%${escapeLike(folded)}%`],
+    `SELECT idx, label, text FROM search_sections WHERE ${matches} ORDER BY idx`,
+    needles.map((needle) => `%${escapeLike(needle)}%`),
   );
 };
