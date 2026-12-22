@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { describe, it, expect } from 'vitest';
 import { shouldCheckAsFootnote } from '@/app/reader/utils/footnoteHeuristics';
 
@@ -74,5 +73,81 @@ describe('shouldCheckAsFootnote', () => {
     const body = parseHtml('<p>Refs: <a href="#a">1</a> <a href="#b">2</a> <a href="#c">3</a></p>');
     const a = getAnchorByText(body, '1');
     expect(shouldCheckAsFootnote(a)).toBe(false);
+  });
+
+  describe('bracketed markers', () => {
+    const note = (n: number) =>
+      `<a href="chapter_016.html#id_C0016_0${n}" class="text_1">[${n}]</a>`;
+
+    it('recognises a bracketed marker in body text', () => {
+      const body = parseHtml(`<p class="block_5">Of child, thou art evermore ${note(1)}.</p>`);
+      expect(shouldCheckAsFootnote(getAnchorByText(body, '[1]'))).toBe(true);
+    });
+
+    it('recognises a bracketed marker whose text sits in a span', () => {
+      const body = parseHtml(
+        '<p>He bowed <a href="chapter_002.html#id_C0002" class="calibre5"><span class="text_1">[1]</span></a> and left.</p>',
+      );
+      expect(shouldCheckAsFootnote(getAnchorByText(body, '[1]'))).toBe(true);
+    });
+
+    it('recognises round and full-width brackets', () => {
+      const body = parseHtml(
+        '<div><p>One <a href="#a">(1)</a></p><p>x</p><p>二<a href="#b">〔2〕</a></p></div>',
+      );
+      expect(shouldCheckAsFootnote(getAnchorByText(body, '(1)'))).toBe(true);
+      expect(shouldCheckAsFootnote(getAnchorByText(body, '〔2〕'))).toBe(true);
+    });
+
+    it('recognises every marker of a chapter with three or more notes', () => {
+      const body = parseHtml(`
+        <h1>Chapter 756</h1>
+        <p>The first line of the chant ${note(1)}.</p>
+        <p>The crowd listened in silence.</p>
+        <p>The second line ${note(2)}!</p>
+        <p>The third line ${note(3)} went on, and so did the fourth ${note(4)}.</p>
+        <ol><li id="id_C0016_01">Adapted from a poem.</li></ol>
+      `);
+      for (const text of ['[1]', '[2]', '[3]', '[4]']) {
+        expect(shouldCheckAsFootnote(getAnchorByText(body, text)), text).toBe(true);
+      }
+    });
+
+    it('recognises markers that end neighbouring paragraphs of prose', () => {
+      const body = parseHtml(`<p>First ${note(1)}</p><p>Second ${note(2)}</p><p>Third.</p>`);
+      expect(shouldCheckAsFootnote(getAnchorByText(body, '[1]'))).toBe(true);
+    });
+
+    it.each([
+      ['separated by punctuation', '<p>Pages: [L1], [L2] | [L3]</p>'],
+      ['one per cell', '<table><tr><td>[L1]</td><td>[L2]</td><td>[L3]</td></tr></table>'],
+      [
+        'numbers before the titles',
+        '<ul><li>[L1] The Fool</li><li>[L2] The Seer</li><li>[L3] The Clown</li></ul>',
+      ],
+      [
+        'numbers after the titles',
+        '<div><p>The Fool [L1]</p><p>The Seer [L2]</p><p>The Clown [L3]</p></div>',
+      ],
+    ])('returns false for a bracketed navigation list, %s', (_name, html) => {
+      const body = parseHtml(html.replace(/\[L(\d)\]/g, '<a href="c$1.html">[$1]</a>'));
+      for (const text of ['[1]', '[2]', '[3]']) {
+        expect(shouldCheckAsFootnote(getAnchorByText(body, text)), text).toBe(false);
+      }
+    });
+
+    it('returns false for the backlink that starts a note', () => {
+      const body = parseHtml('<p>Text</p><p id="n1"><a href="#ref1">[1]</a> Adapted from.</p>');
+      expect(shouldCheckAsFootnote(getAnchorByText(body, '[1]'))).toBe(false);
+    });
+  });
+
+  it('returns false for verse numbers set into the running text', () => {
+    const body = parseHtml(
+      '<p><a href="i.html#1">1</a> In the beginning. <a href="i.html#2">2</a> And the earth. <a href="i.html#3">3</a> And God said.</p>',
+    );
+    for (const text of ['1', '2', '3']) {
+      expect(shouldCheckAsFootnote(getAnchorByText(body, text)), text).toBe(false);
+    }
   });
 });

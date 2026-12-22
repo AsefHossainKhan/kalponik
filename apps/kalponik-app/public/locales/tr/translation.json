@@ -2743,5 +2743,8 @@
   "Folder not available": "Klasör kullanılamıyor",
   "Source code": "Kaynak kodu",
   "Daily translation quota reached. Try again tomorrow.": "Günlük çeviri kotasına ulaşıldı. Yarın tekrar deneyin.",
-  "Daily TTS limit reached. Try again tomorrow.": "Günlük TTS sınırına ulaşıldı. Yarın tekrar deneyin."
+  "Daily TTS limit reached. Try again tomorrow.": "Günlük TTS sınırına ulaşıldı. Yarın tekrar deneyin.",
+  "Open Notes In": "Notları aç",
+  "Popup": "Açılır pencerede",
+  "Jump to Note": "Nota git"
 }

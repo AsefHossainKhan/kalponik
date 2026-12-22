@@ -10,7 +10,7 @@ import { useEinkMode } from '@/hooks/useEinkMode';
 import { getStyles } from '@/utils/style';
 import { getMaxInlineSize } from '@/utils/config';
 import { saveSysSettings, saveViewSettings } from '@/helpers/settings';
-import { ImageViewerGesture, PageTurnStyle } from '@/types/book';
+import { ImageViewerGesture, OpenNotesIn, PageTurnStyle } from '@/types/book';
 import { SettingsPanelPanelProp } from './SettingsDialog';
 import { annotationToolQuickActions } from '@/app/reader/components/annotator/AnnotationTools';
 import { applyPageTurnAttributes } from '@/app/reader/hooks/useCapturedTurn';
@@ -66,6 +66,7 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
   const [imageViewerGesture, setImageViewerGesture] = useState(
     resolveImageViewerGesture(viewSettings, !!bookData?.isFixedLayout),
   );
+  const [openNotesIn, setOpenNotesIn] = useState(viewSettings.openNotesIn ?? 'popup');
   const [enableAnnotationQuickActions, setEnableAnnotationQuickActions] = useState(
     viewSettings.enableAnnotationQuickActions,
   );
@@ -201,6 +202,7 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
       allowScript: setAllowScript,
       fullscreenClickArea: setFullscreenClickArea,
       disableDoubleClick: setIsDisableDoubleClick,
+      openNotesIn: setOpenNotesIn,
       enableAnnotationQuickActions: setEnableAnnotationQuickActions,
       keepSelectionAfterLookup: setKeepSelectionAfterLookup,
       copyToNotebook: setCopyToNotebook,
@@ -326,6 +328,11 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
     saveViewSettings(envConfig, bookKey, 'disableDoubleClick', isDisableDoubleClick, false, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDisableDoubleClick]);
+
+  useEffect(() => {
+    saveViewSettings(envConfig, bookKey, 'openNotesIn', openNotesIn, false, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openNotesIn]);
 
   useEffect(() => {
     saveViewSettings(envConfig, bookKey, 'fullscreenClickArea', fullscreenClickArea, false, false);
@@ -628,6 +635,17 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
             />
           </SettingsRow>
         )}
+        <SettingsRow label={_('Open Notes In')} data-setting-id='settings.control.openNotesIn'>
+          <SettingsSelect
+            value={openNotesIn}
+            onChange={(e) => setOpenNotesIn(e.target.value as OpenNotesIn)}
+            ariaLabel={_('Open Notes In')}
+            options={[
+              { value: 'popup', label: _('Popup') },
+              { value: 'jump', label: _('Jump to Note') },
+            ]}
+          />
+        </SettingsRow>
         <SettingsSwitchRow
           label={_('Show Page Navigation Buttons')}
           checked={showPaginationButtons}

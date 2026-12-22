@@ -2670,5 +2670,8 @@
   "Folder not available": "โฟลเดอร์ไม่พร้อมใช้งาน",
   "Source code": "ซอร์สโค้ด",
   "Daily translation quota reached. Try again tomorrow.": "ถึงขีดจำกัดการแปลรายวันแล้ว ลองใหม่พรุ่งนี้",
-  "Daily TTS limit reached. Try again tomorrow.": "ถึงขีดจำกัด TTS รายวันแล้ว ลองใหม่พรุ่งนี้"
+  "Daily TTS limit reached. Try again tomorrow.": "ถึงขีดจำกัด TTS รายวันแล้ว ลองใหม่พรุ่งนี้",
+  "Open Notes In": "เปิดเชิงอรรถใน",
+  "Popup": "ป๊อปอัป",
+  "Jump to Note": "ข้ามไปยังเชิงอรรถ"
 }

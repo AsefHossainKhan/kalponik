@@ -2743,5 +2743,8 @@
   "Folder not available": "Mappen är inte tillgänglig",
   "Source code": "Källkod",
   "Daily translation quota reached. Try again tomorrow.": "Den dagliga översättningsgränsen är nådd. Försök igen i morgon.",
-  "Daily TTS limit reached. Try again tomorrow.": "Den dagliga TTS-gränsen är nådd. Försök igen i morgon."
+  "Daily TTS limit reached. Try again tomorrow.": "Den dagliga TTS-gränsen är nådd. Försök igen i morgon.",
+  "Open Notes In": "Öppna noter i",
+  "Popup": "Popup",
+  "Jump to Note": "Hoppa till noten"
 }

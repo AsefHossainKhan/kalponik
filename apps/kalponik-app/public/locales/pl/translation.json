@@ -2889,5 +2889,8 @@
   "Folder not available": "Folder niedostępny",
   "Source code": "Kod źródłowy",
   "Daily translation quota reached. Try again tomorrow.": "Osiągnięto dzienny limit tłumaczeń. Spróbuj ponownie jutro.",
-  "Daily TTS limit reached. Try again tomorrow.": "Osiągnięto dzienny limit TTS. Spróbuj ponownie jutro."
+  "Daily TTS limit reached. Try again tomorrow.": "Osiągnięto dzienny limit TTS. Spróbuj ponownie jutro.",
+  "Open Notes In": "Otwieranie przypisów",
+  "Popup": "W wyskakującym okienku",
+  "Jump to Note": "Przejdź do przypisu"
 }

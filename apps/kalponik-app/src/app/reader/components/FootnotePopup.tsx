@@ -30,6 +30,7 @@ import { mountAdditionalFonts, mountCustomFont } from '@/styles/fonts';
 import { eventDispatcher } from '@/utils/event';
 import { getCfiSpinePrefix } from '@/utils/cfi';
 import { isLinkTargetVisible, shouldCheckAsFootnote } from '../utils/footnoteHeuristics';
+import { startLinkJump } from '../utils/linkJump';
 import { showTransientHighlight } from '../utils/transientHighlight';
 import { drawAnnotationOverlay } from '../utils/annotatorUtil';
 import {
@@ -164,6 +165,20 @@ const FootnotePopup: React.FC<FootnotePopupProps> = ({
     if (!view) return;
     if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
     flashTimerRef.current = await showTransientHighlight(view, href);
+  };
+
+  const jumpToLink = (href: string) => {
+    const view = getView(bookKey);
+    if (!view) return;
+    startLinkJump(view);
+    view.goTo(href);
+    flashLinkTarget(href);
+  };
+
+  // For a link foliate follows itself once the `link` event is through.
+  const followingLink = (href: string) => {
+    if (view) startLinkJump(view);
+    flashLinkTarget(href);
   };
 
   const [popupBounds, setPopupBounds] = useState<PopupBounds | null>(null);
@@ -305,8 +320,7 @@ const FootnotePopup: React.FC<FootnotePopupProps> = ({
         setCanGoBack(true);
         footnoteHandler.handle(bookDoc, e)?.catch((err) => {
           console.warn(err);
-          getView(bookKey)?.goTo(popupLinkDetail.href);
-          flashLinkTarget(popupLinkDetail.href);
+          jumpToLink(popupLinkDetail.href);
           setShowPopup(false);
         });
       });
@@ -594,6 +608,11 @@ const FootnotePopup: React.FC<FootnotePopupProps> = ({
       useThemeStore.getState().isIPhoneDuo,
     );
     const viewSettings = getViewSettings(bookKey)!;
+    // A note the reader hides in the text has nowhere to jump to.
+    if (viewSettings.openNotesIn === 'jump' && getJumpHref(detail.href)) {
+      followingLink(detail.href);
+      return;
+    }
     const triangPos = offsetPosition(
       getPosition(detail.a, bounds.rect, popupPadding, viewSettings.vertical),
       bounds.origin,
@@ -620,13 +639,12 @@ const FootnotePopup: React.FC<FootnotePopupProps> = ({
       popupPromise.catch((err: unknown) => {
         console.warn(err);
         const detail = (event as CustomEvent).detail;
-        view?.goTo(detail.href);
-        flashLinkTarget(detail.href);
+        jumpToLink(detail.href);
       });
     } else if (!event.defaultPrevented) {
       // Not handled as a footnote: foliate's default link handling will
       // navigate in-page.
-      flashLinkTarget(detail.href);
+      followingLink(detail.href);
     }
   };
 
@@ -651,8 +669,7 @@ const FootnotePopup: React.FC<FootnotePopupProps> = ({
     const href = sourceHref;
     handleDismissPopup();
     if (!href) return;
-    view?.goTo(href);
-    flashLinkTarget(href);
+    jumpToLink(href);
   };
 
   const closePopup = () => {

@@ -2816,5 +2816,8 @@
   "Folder not available": "Carpeta no disponible",
   "Source code": "Código fuente",
   "Daily translation quota reached. Try again tomorrow.": "Se alcanzó el límite diario de traducción. Inténtalo de nuevo mañana.",
-  "Daily TTS limit reached. Try again tomorrow.": "Se alcanzó el límite diario de TTS. Inténtalo de nuevo mañana."
+  "Daily TTS limit reached. Try again tomorrow.": "Se alcanzó el límite diario de TTS. Inténtalo de nuevo mañana.",
+  "Open Notes In": "Abrir notas en",
+  "Popup": "Ventana emergente",
+  "Jump to Note": "Ir a la nota"
 }

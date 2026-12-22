@@ -2743,5 +2743,8 @@
   "Folder not available": "საქაღალდე მიუწვდომელია",
   "Source code": "საწყისი კოდი",
   "Daily translation quota reached. Try again tomorrow.": "თარგმნის დღიური ლიმიტი ამოიწურა. სცადეთ ხვალ.",
-  "Daily TTS limit reached. Try again tomorrow.": "TTS-ის დღიური ლიმიტი ამოიწურა. სცადეთ ხვალ."
+  "Daily TTS limit reached. Try again tomorrow.": "TTS-ის დღიური ლიმიტი ამოიწურა. სცადეთ ხვალ.",
+  "Open Notes In": "შენიშვნების გახსნა",
+  "Popup": "ამომხტარ ფანჯარაში",
+  "Jump to Note": "შენიშვნაზე გადასვლა"
 }

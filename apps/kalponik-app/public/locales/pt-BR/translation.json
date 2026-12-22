@@ -2816,5 +2816,8 @@
   "Folder not available": "Pasta indisponível",
   "Source code": "Código-fonte",
   "Daily translation quota reached. Try again tomorrow.": "Limite diário de tradução atingido. Tente novamente amanhã.",
-  "Daily TTS limit reached. Try again tomorrow.": "Limite diário de TTS atingido. Tente novamente amanhã."
+  "Daily TTS limit reached. Try again tomorrow.": "Limite diário de TTS atingido. Tente novamente amanhã.",
+  "Open Notes In": "Abrir notas em",
+  "Popup": "Pop-up",
+  "Jump to Note": "Ir para a nota"
 }

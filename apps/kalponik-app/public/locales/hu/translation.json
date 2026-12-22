@@ -2743,5 +2743,8 @@
   "Folder not available": "A mappa nem érhető el",
   "Source code": "Forráskód",
   "Daily translation quota reached. Try again tomorrow.": "Elérte a napi fordítási keretet. Próbálja újra holnap.",
-  "Daily TTS limit reached. Try again tomorrow.": "Elérte a napi TTS-korlátot. Próbálja újra holnap."
+  "Daily TTS limit reached. Try again tomorrow.": "Elérte a napi TTS-korlátot. Próbálja újra holnap.",
+  "Open Notes In": "Jegyzetek megnyitása",
+  "Popup": "Felugró ablakban",
+  "Jump to Note": "Ugrás a jegyzethez"
 }

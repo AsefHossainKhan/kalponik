@@ -410,6 +410,7 @@ export const DEFAULT_BOOK_LAYOUT: BookLayout = {
   fullscreenClickArea: false,
   swapClickArea: false,
   disableDoubleClick: false,
+  openNotesIn: 'popup',
   volumeKeysToFlip: false,
   maxColumnCount: 2,
   duoBookMode: true,

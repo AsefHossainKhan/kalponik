@@ -3035,5 +3035,8 @@
   "Folder not available": "المجلد غير متاح",
   "Source code": "الشيفرة المصدرية",
   "Daily translation quota reached. Try again tomorrow.": "تم بلوغ الحد اليومي للترجمة. حاول مرة أخرى غدًا.",
-  "Daily TTS limit reached. Try again tomorrow.": "تم بلوغ الحد اليومي لتحويل النص إلى كلام. حاول مرة أخرى غدًا."
+  "Daily TTS limit reached. Try again tomorrow.": "تم بلوغ الحد اليومي لتحويل النص إلى كلام. حاول مرة أخرى غدًا.",
+  "Open Notes In": "فتح الملاحظات في",
+  "Popup": "نافذة منبثقة",
+  "Jump to Note": "الانتقال إلى الملاحظة"
 }

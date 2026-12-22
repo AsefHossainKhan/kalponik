@@ -2743,5 +2743,8 @@
   "Folder not available": "Jild mavjud emas",
   "Source code": "Manba kodi",
   "Daily translation quota reached. Try again tomorrow.": "Kunlik tarjima limiti tugadi. Ertaga qayta urinib ko‘ring.",
-  "Daily TTS limit reached. Try again tomorrow.": "Kunlik TTS limiti tugadi. Ertaga qayta urinib ko‘ring."
+  "Daily TTS limit reached. Try again tomorrow.": "Kunlik TTS limiti tugadi. Ertaga qayta urinib ko‘ring.",
+  "Open Notes In": "Izohlarni ochish",
+  "Popup": "Qalqib chiquvchi oynada",
+  "Jump to Note": "Izohga oʻtish"
 }

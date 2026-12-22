@@ -2743,5 +2743,8 @@
   "Folder not available": "Ο φάκελος δεν είναι διαθέσιμος",
   "Source code": "Πηγαίος κώδικας",
   "Daily translation quota reached. Try again tomorrow.": "Συμπληρώθηκε το ημερήσιο όριο μετάφρασης. Δοκιμάστε ξανά αύριο.",
-  "Daily TTS limit reached. Try again tomorrow.": "Συμπληρώθηκε το ημερήσιο όριο TTS. Δοκιμάστε ξανά αύριο."
+  "Daily TTS limit reached. Try again tomorrow.": "Συμπληρώθηκε το ημερήσιο όριο TTS. Δοκιμάστε ξανά αύριο.",
+  "Open Notes In": "Άνοιγμα σημειώσεων",
+  "Popup": "Σε αναδυόμενο παράθυρο",
+  "Jump to Note": "Μετάβαση στη σημείωση"
 }

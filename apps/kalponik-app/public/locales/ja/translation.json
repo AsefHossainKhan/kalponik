@@ -2670,5 +2670,8 @@
   "Folder not available": "フォルダーを利用できません",
   "Source code": "ソースコード",
   "Daily translation quota reached. Try again tomorrow.": "1日の翻訳上限に達しました。明日もう一度お試しください。",
-  "Daily TTS limit reached. Try again tomorrow.": "1日のTTS上限に達しました。明日もう一度お試しください。"
+  "Daily TTS limit reached. Try again tomorrow.": "1日のTTS上限に達しました。明日もう一度お試しください。",
+  "Open Notes In": "注の開き方",
+  "Popup": "ポップアップ",
+  "Jump to Note": "注へ移動"
 }

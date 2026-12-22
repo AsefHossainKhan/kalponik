@@ -2670,5 +2670,8 @@
   "Folder not available": "文件夹不可用",
   "Source code": "源代码",
   "Daily translation quota reached. Try again tomorrow.": "已达到每日翻译额度，请明天再试。",
-  "Daily TTS limit reached. Try again tomorrow.": "已达到每日朗读上限，请明天再试。"
+  "Daily TTS limit reached. Try again tomorrow.": "已达到每日朗读上限，请明天再试。",
+  "Open Notes In": "注释打开方式",
+  "Popup": "弹出窗口",
+  "Jump to Note": "跳转到注释"
 }

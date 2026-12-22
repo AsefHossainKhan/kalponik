@@ -507,6 +507,12 @@ const controlPanelItems = [
     section: 'Pagination',
   },
   {
+    id: 'settings.control.openNotesIn',
+    labelKey: _('Open Notes In'),
+    keywords: ['note', 'footnote', 'endnote', 'reference', 'popup', 'jump', 'link'],
+    section: 'Pagination',
+  },
+  {
     id: 'settings.control.showPaginationButtons',
     labelKey: _('Show Page Navigation Buttons'),
     keywords: ['show', 'pagination', 'buttons', 'navigation', 'arrows', 'chevron', 'page', 'turn'],

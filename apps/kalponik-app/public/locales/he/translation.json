@@ -2816,5 +2816,8 @@
   "Folder not available": "התיקייה אינה זמינה",
   "Source code": "קוד מקור",
   "Daily translation quota reached. Try again tomorrow.": "הגעת למכסת התרגום היומית. נסו שוב מחר.",
-  "Daily TTS limit reached. Try again tomorrow.": "הגעת למגבלת ה-TTS היומית. נסו שוב מחר."
+  "Daily TTS limit reached. Try again tomorrow.": "הגעת למגבלת ה-TTS היומית. נסו שוב מחר.",
+  "Open Notes In": "פתיחת הערות",
+  "Popup": "בחלון קופץ",
+  "Jump to Note": "מעבר להערה"
 }

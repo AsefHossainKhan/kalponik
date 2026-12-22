@@ -36,6 +36,7 @@ import ProgressBar from './ProgressBar';
 import BookmarkPullDown from './BookmarkPullDown';
 import Annotator from './annotator/Annotator';
 import FootnotePopup from './FootnotePopup';
+import JumpBackButton from './JumpBackButton';
 import HintInfo from './HintInfo';
 import ReadingRuler from './ReadingRuler';
 import DoubleBorder from './DoubleBorder';
@@ -337,6 +338,7 @@ const BookCellInner: React.FC<BookCellProps> = ({
       <SearchResultsNav bookKey={bookKey} gridInsets={gridInsets} />
       <VimCommandLine bookKey={bookKey} gridInsets={gridInsets} />
       <BooknotesNav bookKey={bookKey} gridInsets={gridInsets} toc={bookDoc.toc || []} />
+      <JumpBackButton bookKey={bookKey} gridInsets={gridInsets} />
       <FootnotePopup bookKey={bookKey} bookDoc={bookDoc} gridInsets={gridInsets} />
       {/* After FootnotePopup so the lookup popups stack above the footnote
           popup (and its dismiss overlay) when the user selects text inside it.

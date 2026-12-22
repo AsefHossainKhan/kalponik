@@ -10,6 +10,7 @@ import { useBookProgress } from '@/store/readerProgressStore';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { eventDispatcher } from '@/utils/event';
 import { useTextTranslation } from '../../hooks/useTextTranslation';
+import { startLinkJump } from '../../utils/linkJump';
 import {
   buildTOCDisplayItems,
   CurrentPositionRow,
@@ -254,8 +255,10 @@ const TOCView: React.FC<{
   const handleItemClick = useCallback(
     (item: TOCItem) => {
       eventDispatcher.dispatch('navigate', { bookKey, href: item.href });
-      if (item.href) {
-        getView(bookKey)?.goTo(item.href);
+      const view = getView(bookKey);
+      if (item.href && view) {
+        startLinkJump(view);
+        view.goTo(item.href);
       }
     },
     [bookKey, getView],
@@ -264,7 +267,10 @@ const TOCView: React.FC<{
   const handlePageClick = useCallback(
     (page: number) => {
       eventDispatcher.dispatch('navigate', { bookKey, index: page });
-      getView(bookKey)?.goTo(page);
+      const view = getView(bookKey);
+      if (!view) return;
+      startLinkJump(view);
+      view.goTo(page);
     },
     [bookKey, getView],
   );
