@@ -184,6 +184,27 @@ describe('importBook metaHash deduplication', () => {
   // edited file re-keys the hash and clears uploadedAt so the new bytes get
   // re-uploaded; the old entry is soft-deleted. Peers then pull the deleted
   // old-hash row (remove old) + the uploaded new-hash row (download new).
+  it('uploads a deleted book again on re-import, as its cloud copy went with it', async () => {
+    const deleted = makeBook({ hash: 'same-hash', deletedAt: 100, uploadedAt: 50 });
+    const shared = makeBook({ hash: 'shared', deletedAt: 100, uploadedAt: 50, shelf: 'public' });
+    const live = makeBook({ hash: 'live', uploadedAt: 50 });
+    setupMockBookDoc();
+    const fs = service.getFs();
+    fs.exists.mockResolvedValue(false);
+    fs.openFile.mockResolvedValue(new File(['content'], 'test.epub'));
+
+    for (const book of [deleted, shared, live]) {
+      mockPartialMD5.mockResolvedValue(book.hash);
+      await service.importBook(new File(['content'], 'test.epub'), [book]);
+      expect(book.deletedAt).toBeNull();
+    }
+
+    expect(deleted.uploadedAt).toBeNull();
+    // The shared copy is not deleted with one reader's entry.
+    expect(shared.uploadedAt).toBe(50);
+    expect(live.uploadedAt).toBe(50);
+  });
+
   it('clears uploadedAt on a metaHash re-import so the new file re-uploads', async () => {
     const metaHash = getMetadataHash(TEST_METADATA);
     const existingBook = makeBook({

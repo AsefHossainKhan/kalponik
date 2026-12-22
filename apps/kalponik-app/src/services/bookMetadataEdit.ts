@@ -4,14 +4,32 @@ import { EnvConfigType, isWebAppPlatform } from '@/services/environment';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { getBookWithUpdatedMetadata } from '@/utils/book';
+import { getBookVersionGroup, withVersionMetadata } from '@/services/reflow/bookVersions';
 
 /**
  * Saves a Book Details metadata edit, from the library or from inside the
  * reader (#6584). The edit applies to the library's entry for the book, which
  * is fresher than the snapshot a reader took when it opened, and also
- * refreshes that snapshot so an open reader shows the edit.
+ * refreshes that snapshot so an open reader shows the edit. A book with an
+ * original and a reflowed version is edited as one.
  */
 export const saveBookMetadataEdit = async (
+  envConfig: EnvConfigType,
+  book: Book,
+  metadata: BookMetadata,
+  tags: string[],
+  isLoggedIn: boolean,
+) => {
+  const [, other] = getBookVersionGroup(useLibraryStore.getState().library, book);
+  // Copied first: saving clears the cover fields of the metadata it is given.
+  const otherMetadata = other && withVersionMetadata(other, metadata);
+  await saveVersionMetadataEdit(envConfig, book, metadata, tags, isLoggedIn);
+  if (other && otherMetadata) {
+    await saveVersionMetadataEdit(envConfig, other, otherMetadata, tags, isLoggedIn);
+  }
+};
+
+const saveVersionMetadataEdit = async (
   envConfig: EnvConfigType,
   book: Book,
   metadata: BookMetadata,

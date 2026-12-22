@@ -1068,6 +1068,8 @@ export type BookContextMenuItemId =
   // Kalponik: put a book on the public shelf, or take it off.
   | 'sharePublic'
   | 'unsharePublic'
+  // Kalponik: make a reflowable EPUB from a PDF.
+  | 'convertPdf'
   | 'delete';
 
 /**
@@ -1186,6 +1188,8 @@ export const getBookContextMenuItemIds = (
     absOffline?: boolean;
     /** Kalponik: the public shelf's view of this book, when signed in. */
     publicShelf?: { inLibrary: boolean; canRemove: boolean };
+    /** Kalponik: the book already has a reflowed version. */
+    hasReflowed?: boolean;
   },
 ): BookContextMenuItemId[] => {
   // Kalponik: a public book you haven't opened yet is not in your library:
@@ -1204,7 +1208,9 @@ export const getBookContextMenuItemIds = (
   ) {
     ids.push('clearStatus');
   }
-  ids.push('showDetails', 'showInFinder', 'searchGoodreads');
+  ids.push('showDetails');
+  if (book.format === 'PDF' && !opts?.hasReflowed) ids.push('convertPdf');
+  ids.push('showInFinder', 'searchGoodreads');
   // A feed book has no file to move: every transfer action would fail, and the
   // share dialog uploads before it can hand out a link (issue #5307).
   if (!isFeedBook(book)) {

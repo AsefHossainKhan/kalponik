@@ -3,6 +3,8 @@ import type { Book } from '@/types/book';
 import type { EnvConfigType } from '@/services/environment';
 import { useLibraryStore } from '@/store/libraryStore';
 import { getLibraryAccount } from '@/services/libraryAccount';
+import { getBookVersionGroup } from '@/services/reflow/bookVersions';
+import { publicBookStub } from '@/app/library/utils/shelves';
 import {
   fetchPublicShelf,
   sharePublicBook,
@@ -118,7 +120,9 @@ export const usePublicShelfStore = create<PublicShelfState>((set, get) => ({
 /**
  * A public book from the shelf joins your library the first time you open or
  * download it: a normal library entry (marked public) whose progress, status
- * and notes are yours, pushed with your next sync. Returns the library entry.
+ * and notes are yours, pushed with your next sync. If its other version (a PDF
+ * and its reflowed EPUB) is on the shelf too, that joins along with it, so the
+ * reader can switch between them. Returns the library entry.
  */
 export const addPublicBookToLibrary = async (
   envConfig: EnvConfigType,
@@ -128,14 +132,20 @@ export const addPublicBookToLibrary = async (
   if (book.shelf !== 'public') return book;
   const existing = useLibraryStore.getState().getBookByHash(book.hash);
   if (existing && !existing.deletedAt) return existing;
-  const added: Book = {
-    ...existing,
-    ...book,
-    coverImageUrl: book.coverImageUrl ?? existing?.coverImageUrl,
-    deletedAt: null,
-    createdAt: now,
-    updatedAt: now,
-  };
-  await useLibraryStore.getState().updateBooks(envConfig, [added]);
-  return added;
+  const stubs = usePublicShelfStore.getState().books.map(publicBookStub);
+  const [, other] = getBookVersionGroup(stubs, book);
+  const joining = [book, other].flatMap((stub) => {
+    const row = stub && useLibraryStore.getState().getBookByHash(stub.hash);
+    if (!stub || (row && !row.deletedAt)) return [];
+    return {
+      ...row,
+      ...stub,
+      coverImageUrl: stub.coverImageUrl ?? row?.coverImageUrl,
+      deletedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+  });
+  await useLibraryStore.getState().updateBooks(envConfig, joining);
+  return joining[0]!;
 };

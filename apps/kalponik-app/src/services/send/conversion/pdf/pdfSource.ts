@@ -97,6 +97,28 @@ const toBlob = (canvas: Canvas, type: string): Promise<Blob> => {
   );
 };
 
+/** PDF.js could not start, which says nothing about the PDF. */
+export class PdfWorkerError extends Error {}
+
+/**
+ * PDF.js's worker, once it listens. PDF.js greets a worker it starts itself,
+ * but talks to one it is handed right away, and on phones that one is a
+ * `blob:` still loading the real script: the first message would be lost.
+ */
+const startWorker = (src: string): Promise<Worker> =>
+  new Promise((resolve, reject) => {
+    const worker = new Worker(src, { type: 'module' });
+    worker.onmessage = ({ data }: MessageEvent<{ action?: string }>) => {
+      if (data.action !== 'ready') return;
+      worker.onmessage = worker.onerror = null;
+      resolve(worker);
+    };
+    worker.onerror = (event) => {
+      worker.terminate();
+      reject(new PdfWorkerError(event.message || 'The PDF.js worker failed to load'));
+    };
+  });
+
 interface Target {
   id: string;
   /** Height in PDF space, or null for the top of the page. */
@@ -142,7 +164,7 @@ export class PdfSource {
     };
     // PDF.js can't start its own worker from inside one, so hand it a port.
     const nested = typeof document === 'undefined';
-    const worker = nested ? new Worker(env.workerSrc, { type: 'module' }) : null;
+    const worker = nested ? await startWorker(env.workerSrc) : null;
     if (!nested && !lib.GlobalWorkerOptions.workerSrc) {
       lib.GlobalWorkerOptions.workerSrc = env.workerSrc;
     }

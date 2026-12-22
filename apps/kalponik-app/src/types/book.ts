@@ -177,6 +177,10 @@ export interface Book {
   // copy (never uploaded from here); progress, status and notes are this
   // account's own. Absent for private books.
   shelf?: 'public';
+  // Kalponik: when this version of a book with two (a PDF and its reflowed
+  // EPUB, services/reflow/bookVersions.ts) was last open here. Device-local:
+  // a phone may stay on the reflowed text while a computer keeps the PDF.
+  versionOpenedAt?: number;
   duration?: number; // total audio length in seconds (ABS audiobooks)
   // Marks this ABS stub as a podcast show or ebook rather than an audiobook.
   // Audio books remain unmarked (absMediaType undefined).

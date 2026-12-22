@@ -4,6 +4,8 @@ import { render, cleanup, fireEvent, waitFor, screen } from '@testing-library/re
 import { Book } from '@/types/book';
 import BookDetailModal from '@/components/metadata/BookDetailModal';
 import { DropdownProvider } from '@/context/DropdownContext';
+import { useLibraryStore } from '@/store/libraryStore';
+import { eventDispatcher } from '@/utils/event';
 
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (s: string) => s,
@@ -12,6 +14,7 @@ vi.mock('@/hooks/useTranslation', () => ({
 const appSvc = {
   getBookFileSize: vi.fn(async () => 1024),
   fetchBookDetails: vi.fn(async () => null),
+  saveLibraryBooks: vi.fn(async () => {}),
 };
 
 vi.mock('@/context/EnvContext', () => ({
@@ -47,7 +50,10 @@ vi.mock('@/hooks/useResponsiveSize', () => ({
 
 vi.mock('@/helpers/settings', () => ({ saveSysSettings: vi.fn() }));
 
-vi.mock('@/services/environment', () => ({ isWebAppPlatform: () => false }));
+vi.mock('@/services/environment', () => ({
+  isWebAppPlatform: () => false,
+  isTauriAppPlatform: () => false,
+}));
 
 vi.mock('@/libs/metadata', () => ({ searchMetadata: vi.fn(async () => []) }));
 
@@ -183,5 +189,49 @@ describe('BookDetailModal purge-on-delete routing', () => {
     fireEvent.click(screen.getByText('confirm-keep-data'));
     expect(handleBookDelete).toHaveBeenCalledTimes(1);
     expect(handleBookPurge).not.toHaveBeenCalled();
+  });
+});
+
+describe('BookDetailModal with an original and a reflowed version', () => {
+  const PDF = 'a'.repeat(32);
+  const pdf = { ...makeBook(), hash: PDF, format: 'PDF' } as Book;
+  const epub = {
+    ...makeBook(),
+    hash: 'b'.repeat(32),
+    metadata: { ...makeBook().metadata!, reflowOf: PDF },
+  } as Book;
+  const checked = () => screen.getAllByRole('radio').map((r) => r.getAttribute('aria-checked'));
+
+  afterEach(() => useLibraryStore.getState().setLibrary([]));
+
+  it('switches between the two', async () => {
+    useLibraryStore.getState().setLibrary([pdf, epub]);
+    render(<BookDetailModal book={epub} isOpen onClose={vi.fn()} />);
+    expect(checked()).toEqual(['false', 'true']);
+    fireEvent.click(screen.getByText('Original'));
+    await waitFor(() => expect(checked()).toEqual(['true', 'false']));
+  });
+
+  it('hands the choice to the reader where one is open', async () => {
+    useLibraryStore.getState().setLibrary([pdf, epub]);
+    const onSelect = vi.fn();
+    render(<BookDetailModal book={epub} isOpen onClose={vi.fn()} onVersionSelect={onSelect} />);
+    fireEvent.click(screen.getByText('Original'));
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ hash: PDF }));
+    await waitFor(() => expect(checked()).toEqual(['false', 'true']));
+  });
+
+  it('offers to convert a PDF without one, and no other book', async () => {
+    useLibraryStore.getState().setLibrary([pdf]);
+    const onConvert = vi.fn();
+    eventDispatcher.on('convert-pdf', onConvert);
+    const { unmount } = render(<BookDetailModal book={pdf} isOpen onClose={vi.fn()} />);
+    expect(screen.queryByRole('radio')).toBeNull();
+    fireEvent.click(screen.getByText('Convert to Reflowable Text'));
+    await waitFor(() => expect(onConvert).toHaveBeenCalledTimes(1));
+    eventDispatcher.off('convert-pdf', onConvert);
+    unmount();
+    render(<BookDetailModal book={makeBook()} isOpen onClose={vi.fn()} />);
+    expect(screen.queryByText('Convert to Reflowable Text')).toBeNull();
   });
 });

@@ -77,6 +77,7 @@ const props = {
   handleBookDelete: async () => true,
   handleBookPurge: async () => true,
   handleBookDeleteLocalCopy: async () => true,
+  handleBookDeleteVersion: async () => true,
   handleSetSelectMode: noop,
   handleShowDetailsBook: noop,
   handleLibraryNavigation: noop,

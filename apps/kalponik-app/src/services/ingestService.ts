@@ -141,6 +141,40 @@ function shouldImportInPlace(
 }
 
 /**
+ * Queues a just-imported book for upload when its account and settings call for it.
+ *
+ * Sent books force the upload so they reach the user's other devices even
+ * when book sync is off; normal library imports honor the Manage Sync
+ * "book" toggle, which defaults on — upload unless the user turns it off.
+ * Transient imports are never uploaded — they're short-lived previews
+ * (e.g. /send view) and shouldn't pollute the user's cloud library.
+ * In-place imports (book.filePath set, content under one of the user's
+ * external library folders) DO get uploaded: from a backup/sync standpoint
+ * they are equivalent to a hash-copy book — only the local storage
+ * location differs. uploadBook reads straight from book.filePath in that
+ * case; downloads on other devices land in Books/<hash>/ as a normal copy.
+ * Kalponik Cloud storage is written only when Kalponik Cloud is one of the
+ * enabled providers (#5062 lets several run at once). When it is unchecked,
+ * this gate is false and the file-sync engine mirrors the import instead
+ * (including Sent books, which reach other devices via each enabled backend
+ * whose syncBooks toggle is on).
+ */
+export const queueImportUpload = (
+  book: Book,
+  { settings, isLoggedIn }: Pick<IngestFileDeps, 'settings' | 'isLoggedIn'>,
+  forceUpload = false,
+): void => {
+  if (
+    isLoggedIn &&
+    !book.uploadedAt &&
+    (forceUpload || settings.syncCategories?.book !== false) &&
+    isKalponikCloudStorageActive(settings)
+  ) {
+    transferManager.queueUpload(book);
+  }
+};
+
+/**
  * Channel-agnostic single-file ingestion. Every capture channel — local library
  * import, the /send page, the inbox drainer — calls this so a sent book behaves
  * exactly like a locally-imported one.
@@ -154,7 +188,7 @@ export async function ingestFile(
   opts: IngestFileOptions,
   deps: IngestFileDeps,
 ): Promise<Book | null> {
-  const { appService, settings, isLoggedIn, appBooksPrefix } = deps;
+  const { appService, settings, appBooksPrefix } = deps;
 
   const inPlaceRoots = settings.externalLibraryFolders ?? [];
   const inPlace = shouldImportInPlace(
@@ -238,30 +272,7 @@ export async function ingestFile(
     }
   }
 
-  // Sent books force the upload so they reach the user's other devices even
-  // when book sync is off; normal library imports honor the Manage Sync
-  // "book" toggle, which defaults on — upload unless the user turns it off.
-  // Transient imports are never uploaded — they're short-lived previews
-  // (e.g. /send view) and shouldn't pollute the user's cloud library.
-  // In-place imports (book.filePath set, content under one of the user's
-  // external library folders) DO get uploaded: from a backup/sync standpoint
-  // they are equivalent to a hash-copy book — only the local storage
-  // location differs. uploadBook reads straight from book.filePath in that
-  // case; downloads on other devices land in Books/<hash>/ as a normal copy.
-  // Kalponik Cloud storage is written only when Kalponik Cloud is one of the
-  // enabled providers (#5062 lets several run at once). When it is unchecked,
-  // this gate is false and the file-sync engine mirrors the import instead
-  // (including Sent books, which reach other devices via each enabled backend
-  // whose syncBooks toggle is on).
-  if (
-    !opts.transient &&
-    isLoggedIn &&
-    !book.uploadedAt &&
-    (opts.forceUpload || settings.syncCategories?.book !== false) &&
-    isKalponikCloudStorageActive(settings)
-  ) {
-    transferManager.queueUpload(book);
-  }
+  if (!opts.transient) queueImportUpload(book, deps, opts.forceUpload);
 
   return book;
 }

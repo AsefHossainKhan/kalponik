@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { convertPdfToEpubWithWorker } from '@/services/send/conversion/pdf/pdfConversionWorker';
 import { DocumentLoader } from '@/libs/document';
 
@@ -61,6 +61,25 @@ const book = makePdf(
 const open = async (file: File) => (await new DocumentLoader(file).open()).book;
 
 describe('PDF to EPUB, end to end', () => {
+  // There PDF.js's worker is a `blob:` that loads the real one, and what is
+  // sent to it before that is done is lost.
+  test('converts in the worker on a phone', async () => {
+    const warn = vi.spyOn(console, 'warn');
+    const agent = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (Linux; Android 14) Chrome/140 Mobile Safari/537.36');
+    try {
+      const { title } = await convertPdfToEpubWithWorker(book, {
+        signal: AbortSignal.timeout(10_000),
+      });
+      expect(title).toBe('Sample');
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      agent.mockRestore();
+      warn.mockRestore();
+    }
+  }, 20_000);
+
   test('makes a book the reader opens, with contents, text and figures', async () => {
     const seen: number[] = [];
     const { file, title } = await convertPdfToEpubWithWorker(book, {

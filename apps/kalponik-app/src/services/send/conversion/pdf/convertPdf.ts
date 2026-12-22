@@ -1,10 +1,12 @@
 import { detectLanguage } from '@/utils/lang';
+import { partialMD5 } from '@/utils/md5';
+import { reflowIdentifier } from '@/services/reflow/bookVersions';
 import { ConversionError, type ConvertedBook } from '../types';
 import { BlockBuilder } from './blocks';
 import { EpubWriter } from './epubWriter';
 import { area, intersect, isEmpty } from './geometry';
 import { isTitlePage, layoutAsImage, layoutPage } from './layout';
-import { type PdfEnvironment, PdfSource } from './pdfSource';
+import { type PdfEnvironment, PdfSource, PdfWorkerError } from './pdfSource';
 import { surveyPages } from './survey';
 import type { FigureImage, PageContent, Rect } from './types';
 import { renderChapters } from './xhtml';
@@ -65,6 +67,7 @@ export const convertPdfToEpub = async (
   try {
     source = await PdfSource.open(file, env);
   } catch (error) {
+    if (error instanceof PdfWorkerError) throw error;
     if ((error as Error).name === 'PasswordException') {
       throw new ConversionError('This PDF is protected by a password', 'password_required');
     }
@@ -113,7 +116,7 @@ export const convertPdfToEpub = async (
       title,
       author,
       language,
-      identifier: `pdf:${source.pdf.fingerprints[0]}`,
+      identifier: reflowIdentifier(await partialMD5(file)),
     });
 
     const cover = 'images/cover.jpg';

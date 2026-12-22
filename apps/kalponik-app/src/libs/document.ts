@@ -102,6 +102,10 @@ export type BookMetadata = {
   calibreColumns?: CalibreCustomColumn[];
   feedUrl?: string;
 
+  // Kalponik: on an EPUB converted from a PDF, that PDF's `Book.hash`
+  // (services/reflow/bookVersions.ts).
+  reflowOf?: string;
+
   // Audiobookshelf mirrors. An ABS stub is fileless: its identity is the
   // synthetic `abs://<serverId>/<itemId>` filePath, and the library badge is
   // drawn from duration / media type / episode count. None of those have a

@@ -140,6 +140,7 @@ import ModalPortal from '@/components/ModalPortal';
 import TransferQueuePanel from './components/TransferQueuePanel';
 import FinishedFilterChips from './components/FinishedFilterChips';
 import { mergePublicShelf } from './utils/shelves';
+import { getDeletionTargets, type VersionScope } from '@/services/reflow/bookVersions';
 import { usePublicShelfStore } from '@/store/publicShelfStore';
 import { PUBLIC_BOOKSHELF_ID } from '@/services/bookshelves/definitions';
 
@@ -1279,8 +1280,23 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     setBooksTransferProgress,
   );
 
-  const handleBookDelete = (deleteAction: DeleteAction) => {
+  // Kalponik: the library shows a PDF and its reflowed version as one book, so
+  // deleting it there deletes both; Book Details can act on one version.
+  const handleBookDelete = (deleteAction: DeleteAction, scope: VersionScope = 'entry') => {
+    const deleteOne = deleteBookVersion(deleteAction);
     return async (book: Book, syncBooks = true) => {
+      const { library } = useLibraryStore.getState();
+      const targets = getDeletionTargets(library, book, deleteAction, scope);
+      for (const [index, target] of targets.entries()) {
+        const isLast = index === targets.length - 1;
+        if (!(await deleteOne(target, syncBooks && isLast, !isLast))) return false;
+      }
+      return true;
+    };
+  };
+
+  const deleteBookVersion = (deleteAction: DeleteAction) => {
+    return async (book: Book, syncBooks: boolean, silent: boolean) => {
       const deletionMessages = {
         both: _('Book deleted: {{title}}', { title: book.title }),
         cloud: _('Deleted cloud backup of the book: {{title}}', { title: book.title }),
@@ -1341,11 +1357,13 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           }
         }
 
-        eventDispatcher.dispatch('toast', {
-          type: 'info',
-          timeout: 1000,
-          message: deletionMessages[deleteAction],
-        });
+        if (!silent) {
+          eventDispatcher.dispatch('toast', {
+            type: 'info',
+            timeout: 1000,
+            message: deletionMessages[deleteAction],
+          });
+        }
         return true;
       } catch {
         eventDispatcher.dispatch('toast', {
@@ -2160,6 +2178,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
               handleBookDelete={handleBookDelete('both')}
               handleBookPurge={handleBookDelete('purge')}
               handleBookDeleteLocalCopy={handleBookDelete('local')}
+              handleBookDeleteVersion={handleBookDelete('both', 'version')}
               handleSetSelectMode={handleSetSelectMode}
               handleShowDetailsBook={handleShowDetailsBook}
               handleLibraryNavigation={handleLibraryNavigation}
@@ -2206,9 +2225,12 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           // removing just its cloud copy is not expressible: the next sync would
           // upload the still-local book straight back (#5084).
           handleBookDeleteCloudBackup={
-            isKalponikCloudStorageActive(settings) ? handleBookDelete('cloud') : undefined
+            isKalponikCloudStorageActive(settings)
+              ? handleBookDelete('cloud', 'version')
+              : undefined
           }
-          handleBookDeleteLocalCopy={handleBookDelete('local')}
+          handleBookDeleteLocalCopy={handleBookDelete('local', 'version')}
+          handleBookDeleteVersion={handleBookDelete('both', 'version')}
           handleBookPurge={handleBookDelete('purge')}
           handleBookMetadataUpdate={handleUpdateMetadata}
           handleBookOfflineDownload={isTauriAppPlatform() ? handleBookOfflineDownload : undefined}

@@ -167,6 +167,15 @@ const useBooksManager = () => {
     setShouldUpdateSearchParams(true);
   };
 
+  /** Puts a book in the pane of one just closed, leaving other panes alone. */
+  const replaceBook = (bookKey: string, id: string) => {
+    const newKey = `${id}-${uniqueId()}`;
+    initViewState(envConfig, id, newKey, true).catch(handleOpenError);
+    setBookKeys(bookKeys.map((key) => (key === bookKey ? newKey : key)));
+    if (sideBarBookKey === bookKey) setSideBarBookKey(newKey);
+    setShouldUpdateSearchParams(true);
+  };
+
   const getNextBookKey = (bookKey: string) => {
     const index = bookKeys.indexOf(bookKey);
     const nextIndex = (index + 1) % bookKeys.length;
@@ -182,6 +191,7 @@ const useBooksManager = () => {
     bookKeys,
     appendBook,
     dismissBook,
+    replaceBook,
     getNextBookKey,
     openParallelView,
   };
