@@ -21,6 +21,8 @@ export class PagePushRenderer {
   private target: HTMLElement | null = null;
   private liveAnimation: Animation | null = null;
   private width = 0;
+  /** The live view has been shifted and not yet put back in place. */
+  private shifted = false;
 
   constructor(getTarget: () => HTMLElement | null) {
     this.getTarget = getTarget;
@@ -53,7 +55,12 @@ export class PagePushRenderer {
     // At progress 0 the flat capture covers the cell and the live view is
     // whatever the reader is resting on — the current page under a prepared
     // surface, or the restored page after a cancel. Leave it where it is.
-    target.style.transform = progress > 0 ? this.liveTransformAt(progress, rtl) : '';
+    if (progress > 0) {
+      target.style.transform = this.liveTransformAt(progress, rtl);
+      this.shifted = true;
+    } else {
+      this.land(target);
+    }
   }
 
   /**
@@ -79,6 +86,7 @@ export class PagePushRenderer {
           easing: 'linear',
           fill: 'both',
         });
+        this.shifted = true;
       } catch {
         // The sheet still settles; the live view holds its last frame until
         // the controller's terminal render() lands.
@@ -89,7 +97,7 @@ export class PagePushRenderer {
 
   dispose() {
     this.cancelLiveAnimation();
-    if (this.target) this.target.style.transform = '';
+    if (this.target) this.land(this.target);
     this.target = null;
     this.sheet.dispose();
   }
@@ -99,10 +107,23 @@ export class PagePushRenderer {
     if (target !== this.target) {
       // The view was replaced mid-flight: never leave the old one shifted.
       this.cancelLiveAnimation();
-      if (this.target) this.target.style.transform = '';
+      if (this.target) this.land(this.target);
       this.target = target;
     }
     return target;
+  }
+
+  /**
+   * Put the live view back in place. A transform moves the page without a
+   * scroll event, and the PDF renderer redraws the sharp layer over the
+   * on-screen part of a page only on scroll. A redraw that ran mid-slide saw
+   * just a strip of the page, so report the move once the page has stopped.
+   */
+  private land(target: HTMLElement) {
+    target.style.transform = '';
+    if (!this.shifted) return;
+    this.shifted = false;
+    target.dispatchEvent(new Event('scroll'));
   }
 
   private cancelLiveAnimation() {

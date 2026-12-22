@@ -11,6 +11,7 @@
 // screen, not by the page or the zoom, so the memory budget still holds.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PagePushRenderer } from '@/utils/pagePush';
 
 // US Letter, the size used by the test fixture PDFs.
 const PAGE_W = 612;
@@ -130,7 +131,7 @@ const setup = async ({ dpr, userAgent }: { dpr: number; userAgent: string }) => 
     host.dispatchEvent(new Event('scroll'));
     await vi.advanceTimersByTimeAsync(1000);
   };
-  return { doc, host, iframe, scroll };
+  return { doc, host, iframe, scroll, moveTo: scrollTo };
 };
 
 const canvases = (doc: Document) => [...doc.querySelectorAll<HTMLCanvasElement>('#canvas canvas')];
@@ -219,6 +220,32 @@ describe('PDF detail canvas (#7100)', () => {
     await scroll({ x: 0, y: 2000 });
     expect(canvases(doc)).toHaveLength(1);
     expect(canvases(doc)[0]!.style.clipPath).toBe('');
+  });
+
+  // Android's page-by-page turn slides the live view in. The detail pass can run
+  // mid-slide, when only a strip of the page is on screen; nothing scrolls
+  // afterwards, so the rest of the page stayed coarse until the next turn.
+  it.each([
+    ['a finished turn', (push: PagePushRenderer) => push.render(1)],
+    ['a cancelled turn', (push: PagePushRenderer) => push.render(0)],
+    ['a turn dropped mid-slide', () => {}],
+  ])('covers the whole screen again after %s', async (_name, finish) => {
+    vi.useFakeTimers();
+    const { doc, host, scroll, moveTo } = await setup({ dpr: 3, userAgent: IPHONE_UA });
+    const push = new PagePushRenderer(() => host);
+    push.render(0.4);
+    // 260 px of the slide are left: only a 170 px strip shows.
+    await scroll({ x: -260, y: 0 });
+    expect(parseFloat(canvases(doc)[1]!.style.width)).toBe(SCREEN.width - 260);
+
+    moveTo({ x: 0, y: 0 });
+    finish(push);
+    push.dispose();
+    await vi.advanceTimersByTimeAsync(1000);
+    const [, detail, extra] = canvases(doc);
+    expect(extra).toBeUndefined();
+    expect(parseFloat(detail!.style.width)).toBe(SCREEN.width);
+    expect(parseFloat(detail!.style.left)).toBe(0);
   });
 
   it('adds nothing where the page bitmap already matches the screen', async () => {
