@@ -1,24 +1,29 @@
-# Kalponik: build the signed Android APK and attach it to a GitHub Release.
+# Kalponik: build the signed Android APK and publish it as a GitHub Release.
 #
-# How to release (see docs/DEPLOY.md, "Android release via GitHub"):
-#   gh release create kalponik-v0.12.21 --target main --latest=false --title "Kalponik 0.12.21" --notes "..."
-# --latest=false keeps GitHub's "latest" on the previous release while this
-# one builds: the app and the invite page read .../releases/latest/download/,
-# and a release with no files yet answers 404 there ("Error checking for
-# updates"). The last step below marks it latest once everything is attached.
-# A failed run leaves it unmarked, so phones stay on the last good release.
+# How to release (see docs/DEPLOY.md, "Android release via GitHub"): push an
+# annotated tag. Its message is the release notes, one change per line:
+#   git tag -a kalponik-v0.12.30 -m "First change" -m "Second change"
+#   git push origin kalponik-v0.12.30
+# The run then
+#   1. checks the tag (apps/kalponik-app/scripts/kalponik-release-check.mjs):
+#      the version must be higher than every published one, or Android would
+#      refuse to install the update;
+#   2. creates a draft release, or reuses the one a failed run left;
+#   3. builds and signs the APK and attaches it, then latest.json and
+#      release-notes.json, which the Android in-app updater reads (written by
+#      apps/kalponik-app/scripts/kalponik-release-manifest.mjs);
+#   4. publishes the draft as GitHub's "latest", in one call.
+# The app and the invite page read .../releases/latest/download/, which never
+# shows a draft. So a run that fails before step 4 leaves phones on the last
+# good release; fix the cause and use "Re-run all jobs".
+#
+# All of it is one workflow, with the built-in GITHUB_TOKEN: a release made with
+# that token doesn't start other workflows. There is no `release` trigger, so
+# don't publish a release by hand: that also pushes its tag, and the run then
+# refuses it as already published.
+#
 # The tag sets the app version (kalponik-vX.Y.Z -> X.Y.Z, and the Android
-# versionCode Tauri derives from it), so no version-bump commit is needed and
-# upstream merges never conflict on package.json. Each new tag must be higher
-# than the last, or Android refuses to install the update.
-#
-# After the APK it attaches latest.json and release-notes.json, which the
-# Android in-app updater reads through .../releases/latest/download/ (built by
-# apps/kalponik-app/scripts/kalponik-release-manifest.mjs from the release list
-# and each release's notes). Write release notes as one change per line.
-#
-# This is the only workflow here; upstream's are deleted to save Actions
-# minutes. A published release builds, signs and attaches the APK.
+# versionCode Tauri derives from it), so no version-bump commit is needed.
 #
 # Caches: a release run's ref is its tag, and GitHub scopes caches to the ref,
 # so caches saved by one release are invisible to the next. Release runs only
@@ -27,7 +32,7 @@
 # APK and upload nothing: on a push to main that changes the Rust or Gradle
 # dependencies or this file, weekly (GitHub drops caches unused for 7 days and
 # stable Rust moves), or by hand from the Actions tab (workflow_dispatch,
-# which is also how to test a change to this file without a release).
+# which is also how to test a change to the build without a release).
 # Measured 2026-11-14 with no cache: 18-24 minutes, 11-15 of them Rust.
 #
 # Repository secrets it needs: KALPONIK_KEYSTORE_BASE64, KALPONIK_KEYSTORE_PASSWORD,
@@ -36,13 +41,13 @@
 name: Kalponik Android release
 
 on:
-  release:
-    types: [published]
-  # The cache-warming runs (see above). They never touch a release.
+  # Tags are releases. Everything else is a cache-warming run (see above), which
+  # never touches a release. GitHub ignores `paths` for tag pushes.
   workflow_dispatch:
   schedule:
     - cron: '17 3 * * 1'
   push:
+    tags: ['kalponik-v*']
     branches: [main]
     paths:
       - 'Cargo.lock'
@@ -54,9 +59,11 @@ on:
 permissions:
   contents: write
 
+# One release at a time, never cancelled halfway, so an older version can't
+# finish after a newer one and take "latest" back.
 concurrency:
-  group: kalponik-android-${{ github.event.release.tag_name || github.ref }}
-  cancel-in-progress: true
+  group: kalponik-android-${{ github.ref_type == 'tag' && 'release' || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 env:
   PUBLIC_URL: https://kalponik.asroy.duckdns.org
@@ -64,25 +71,58 @@ env:
 jobs:
   apk:
     if: >-
-      (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'kalponik-v'))
-      || (github.event_name != 'release' && github.ref == 'refs/heads/main')
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/kalponik-v'))
+      || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
-      - name: Read the version from the tag
-        if: github.event_name == 'release'
-        id: version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Before the slow steps, so a bad tag fails within seconds. The scripts use
+      # only Node's own modules, so the runner's preinstalled Node is enough.
+      - name: Check the tag and read its notes
+        if: github.ref_type == 'tag'
+        id: release
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
         run: |
-          version="${TAG#kalponik-v}"
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Tag must look like kalponik-vX.Y.Z, got $TAG"
+          # The checkout may hold only the commit, not the tag and its message.
+          git fetch --force --no-tags --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
+          if [ "$(git rev-parse "refs/tags/$TAG^{commit}")" != "$(git rev-parse "$GITHUB_SHA^{commit}")" ]; then
+            echo "::error::$TAG was moved after this run started. Use the run of the new tag."
             exit 1
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          git for-each-ref --format='%(contents)' "refs/tags/$TAG" > "$RUNNER_TEMP/tag-message.txt"
+          bash .github/scripts/list-releases.sh "$RUNNER_TEMP/releases.ndjson"
+          node apps/kalponik-app/scripts/kalponik-release-check.mjs \
+            --tag "$TAG" \
+            --tag-type "$(git cat-file -t "refs/tags/$TAG")" \
+            --message-file "$RUNNER_TEMP/tag-message.txt" \
+            --releases "$RUNNER_TEMP/releases.ndjson" \
+            --notes-out "$RUNNER_TEMP/notes.md" >> "$GITHUB_OUTPUT"
+          echo "tag_object=$(git rev-parse "refs/tags/$TAG")" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/notes.md"
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Nobody but the repo's collaborators sees a draft, and .../releases/latest/
+      # skips it. Creating isn't retried: a create that failed only on the way
+      # back would leave two drafts. A re-run picks up the one that exists.
+      - name: Create the draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.release.outputs.version }}
+          DRAFT: ${{ steps.release.outputs.draft }}
+        run: |
+          if [ "$DRAFT" = true ]; then
+            echo "Reusing the draft an earlier run left."
+            .github/scripts/retry.sh gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "Kalponik $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+              --title "Kalponik $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
 
       - name: Initialize submodules (gstack is a dev-only skill, not needed)
         run: |
@@ -182,16 +222,16 @@ jobs:
           test -f "$res/mipmap-anydpi-v26/ic_launcher_round.xml"
 
       - name: Set the version from the tag
-        if: github.event_name == 'release'
+        if: github.ref_type == 'tag'
         working-directory: apps/kalponik-app
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ steps.release.outputs.version }}
         run: |
           node -e "const f='package.json',p=require('./'+f);p.version=process.env.VERSION;require('fs').writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
           grep '"version"' package.json
 
       - name: Install the signing key
-        if: github.event_name == 'release'
+        if: github.ref_type == 'tag'
         working-directory: apps/kalponik-app/src-tauri/gen/android
         env:
           KEYSTORE_BASE64: ${{ secrets.KALPONIK_KEYSTORE_BASE64 }}
@@ -220,17 +260,18 @@ jobs:
           key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Attach the APK to the release
-        if: github.event_name == 'release'
+        if: github.ref_type == 'tag'
         working-directory: apps/kalponik-app
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.release.outputs.version }}
         run: |
           apk="Kalponik_${VERSION}_arm64.apk"
           cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "$apk"
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
-          "$apksigner" verify --print-certs "$apk" | head -3
+          # Not piped: a pipe would hide a failed check, and the step would go on.
+          "$apksigner" verify --print-certs "$apk"
           ../../.github/scripts/retry.sh gh release upload "$TAG" "$apk" --clobber
           # A copy under a fixed name, so .../releases/latest/download/Kalponik_arm64.apk
           # (the invite page's download link) always gets the newest release.
@@ -238,24 +279,27 @@ jobs:
           ../../.github/scripts/retry.sh gh release upload "$TAG" Kalponik_arm64.apk --clobber
 
       # The in-app updater (Android) reads these two files from
-      # .../releases/latest/download/, so they go up only after the APK is
-      # attached: a phone never sees a version whose APK isn't there yet.
+      # .../releases/latest/download/. The release is still a draft here, so the
+      # manifest script is told its version and includes it anyway.
       # Plain JSON, no updater signing key: the stable Android path downloads
       # the APK and hands it to Android's installer, which checks that it is
       # signed with the same release key as the installed app.
       - name: Attach the update manifest (latest.json, release-notes.json)
-        if: github.event_name == 'release'
+        if: github.ref_type == 'tag'
         working-directory: apps/kalponik-app
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.release.outputs.version }}
         run: |
-          # Each attempt rewrites the file, so a failed try leaves no partial list.
-          ../../.github/scripts/retry.sh bash -c 'gh api --paginate \
-            "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq ".[] | {tag_name, published_at, created_at, body, draft, prerelease}" \
-            > "$RUNNER_TEMP/releases.ndjson"'
+          bash ../../.github/scripts/list-releases.sh "$RUNNER_TEMP/releases.ndjson"
+          # Again, in case a higher version was published during the build.
+          node scripts/kalponik-release-check.mjs \
+            --tag "$TAG" \
+            --tag-type tag \
+            --message-file "$RUNNER_TEMP/tag-message.txt" \
+            --releases "$RUNNER_TEMP/releases.ndjson" \
+            --notes-out "$RUNNER_TEMP/notes.md"
           node scripts/kalponik-release-manifest.mjs \
             --version "$VERSION" \
             --apk-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/Kalponik_${VERSION}_arm64.apk" \
@@ -264,13 +308,31 @@ jobs:
           ../../.github/scripts/retry.sh gh release upload "$TAG" \
             "$RUNNER_TEMP/manifest/latest.json" "$RUNNER_TEMP/manifest/release-notes.json" --clobber
 
-      # Only now, with the APK and both manifests attached, does
-      # .../releases/latest/ move to this release (see the top of this file).
-      - name: Mark the release as latest
-        if: github.event_name == 'release' && !github.event.release.prerelease
+      # Only now does .../releases/latest/ move to this release. Publishing and
+      # marking it latest is one API call, so phones never see one without the
+      # other.
+      - name: Publish the release as latest
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.release.outputs.version }}
+          TAG_OBJECT: ${{ steps.release.outputs.tag_object }}
         run: |
-          .github/scripts/retry.sh gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --latest
-          gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName
+          # If the tag is gone, publishing would make a new one on main's tip.
+          .github/scripts/retry.sh git ls-remote origin "refs/tags/$TAG" > "$RUNNER_TEMP/remote-tag.txt"
+          now="$(awk -v ref="refs/tags/$TAG" '$2 == ref { print $1 }' "$RUNNER_TEMP/remote-tag.txt")"
+          if [ "$now" != "$TAG_OBJECT" ]; then
+            echo "::error::$TAG was moved or deleted during the build. Not publishing."
+            exit 1
+          fi
+          .github/scripts/retry.sh gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[] | select(.state == "uploaded" and .size > 0) | .name' > "$RUNNER_TEMP/assets.txt"
+          for name in "Kalponik_${VERSION}_arm64.apk" Kalponik_arm64.apk latest.json release-notes.json; do
+            if ! grep -qxF "$name" "$RUNNER_TEMP/assets.txt"; then
+              echo "::error::$name is not attached to the draft. Not publishing."
+              exit 1
+            fi
+          done
+          .github/scripts/retry.sh gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          echo "Published $TAG: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"

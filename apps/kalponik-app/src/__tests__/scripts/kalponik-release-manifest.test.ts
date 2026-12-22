@@ -77,6 +77,26 @@ describe('buildReleaseNotes', () => {
     expect(Object.keys(notes.releases)).toEqual(['0.12.24', '0.12.21']);
     expect(notes.releases['0.12.24']).toEqual({ date: '2026-11-13', notes: ['Latest'] });
   });
+
+  it('includes the release being made while it is a draft, dated today', () => {
+    const release = {
+      tag_name: 'kalponik-v0.12.30',
+      draft: true,
+      published_at: null,
+      created_at: '2026-12-01T00:00:00Z',
+      body: '- New',
+    };
+    const notes = buildReleaseNotes(
+      [
+        release,
+        { tag_name: 'kalponik-v0.12.28', draft: true, body: '- Abandoned' },
+        { tag_name: 'kalponik-v0.12.27', published_at: '2026-11-14T00:00:00Z', body: '- Old' },
+      ],
+      { version: '0.12.30', release, pubDate: '2026-12-22T10:00:00Z' },
+    );
+    expect(Object.keys(notes.releases)).toEqual(['0.12.30', '0.12.27']);
+    expect(notes.releases['0.12.30']).toEqual({ date: '2026-12-22', notes: ['New'] });
+  });
 });
 
 describe('parseReleaseList', () => {
@@ -101,7 +121,9 @@ describe('CLI', () => {
       [
         JSON.stringify({
           tag_name: 'kalponik-v0.12.25',
-          published_at: '2026-11-14T09:00:00Z',
+          draft: true,
+          published_at: null,
+          created_at: '2026-11-10T09:00:00Z',
           body: '- In-app updates',
         }),
         JSON.stringify({ tag_name: 'kalponik-v0.12.24', published_at: '2026-11-13T09:00:00Z' }),
@@ -131,5 +153,20 @@ describe('CLI', () => {
     });
     const notes = JSON.parse(readFileSync(join(outDir, 'release-notes.json'), 'utf8'));
     expect(Object.keys(notes.releases)).toEqual(['0.12.25', '0.12.24']);
+    expect(notes.releases['0.12.25']).toEqual({ date: '2026-11-14', notes: ['In-app updates'] });
+  });
+
+  it('fails when the release being made is not in the list', () => {
+    const releasesFile = join(dir, 'missing.ndjson');
+    writeFileSync(releasesFile, JSON.stringify({ tag_name: 'kalponik-v0.12.24' }));
+    const script = join(__dirname, '../../../scripts/kalponik-release-manifest.mjs');
+    const args = ['--version', '0.12.25', '--apk-url', apkUrl('0.12.25')];
+    expect(() =>
+      execFileSync(
+        process.execPath,
+        [script, ...args, '--releases', releasesFile, '--out-dir', join(dir, 'missing')],
+        { stdio: 'pipe' },
+      ),
+    ).toThrow(/No kalponik-v0\.12\.25 release/);
   });
 });

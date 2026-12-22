@@ -7,8 +7,9 @@
 //   release-notes.json  { releases: { 'X.Y.Z': { date, notes: [...] } } }
 //
 // Both use the format Readest's updater already reads. The release workflow
-// (.github/workflows/kalponik-android.yml) runs this after the APK is attached
-// and uploads both files to the release, so
+// (.github/workflows/kalponik-android.yml) runs this after the APK is attached,
+// while the release is still a draft, uploads both files to it and then
+// publishes it, so
 // https://github.com/<repo>/releases/latest/download/latest.json always
 // describes the newest release.
 //
@@ -18,7 +19,9 @@
 //     --releases releases.ndjson --out-dir out [--pub-date 2026-11-14T00:00:00Z]
 //
 // `--releases` is the GitHub releases list, as a JSON array or one JSON object
-// per line (what `gh api --paginate .../releases --jq '.[]'` prints).
+// per line (what `gh api --paginate .../releases --jq '.[]'` prints). It must
+// include the release for `--version`, which may be (and normally is) a draft;
+// every other draft is left out.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -34,7 +37,7 @@ export const versionFromTag = (tag) => {
   return VERSION_RE.test(version) ? version : null;
 };
 
-const compareVersions = (a, b) => {
+export const compareVersions = (a, b) => {
   const pa = a.split('.').map(Number);
   const pb = b.split('.').map(Number);
   for (let i = 0; i < 3; i++) {
@@ -65,11 +68,23 @@ export const parseReleaseList = (text) => {
     .map((line) => JSON.parse(line));
 };
 
-export const buildReleaseNotes = (releases) => {
+// Published releases, plus `current`: the one being released, still a draft with
+// no publish date (its created_at is the tagged commit's date, not today's).
+export const buildReleaseNotes = (releases, current) => {
   const entries = releases
     .filter((r) => r && !r.draft && !r.prerelease)
     .map((r) => ({ version: versionFromTag(r.tag_name), release: r }))
-    .filter((e) => e.version)
+    .filter((e) => e.version && e.version !== current?.version)
+    .concat(
+      current
+        ? [
+            {
+              version: current.version,
+              release: { ...current.release, published_at: current.pubDate },
+            },
+          ]
+        : [],
+    )
     .sort((a, b) => compareVersions(b.version, a.version));
   /** @type {Record<string, { date: string, notes: string[] }>} */
   const out = {};
@@ -98,7 +113,7 @@ export const buildUpdateManifest = ({ version, apkUrl, pubDate = nowRfc3339(), n
   };
 };
 
-const parseArgs = (argv) => {
+export const parseArgs = (argv) => {
   const args = {};
   for (let i = 0; i < argv.length; i += 2) {
     const key = argv[i];
@@ -115,13 +130,16 @@ const main = () => {
     throw new Error('Needs --version, --apk-url, --releases and --out-dir');
   }
   const releases = parseReleaseList(readFileSync(releasesFile, 'utf8'));
-  const releaseNotes = buildReleaseNotes(releases);
-  const current = releases.find((r) => versionFromTag(r?.tag_name) === version);
+  const pubDate = args['pub-date'] || nowRfc3339();
+  const release = releases.find((r) => versionFromTag(r?.tag_name) === version);
+  // Without it the update would go out with no notes, and nobody would notice.
+  if (!release) throw new Error(`No ${TAG_PREFIX}${version} release in ${releasesFile}`);
+  const releaseNotes = buildReleaseNotes(releases, { version, release, pubDate });
   const manifest = buildUpdateManifest({
     version,
     apkUrl,
-    pubDate: args['pub-date'] || nowRfc3339(),
-    notes: releaseBodyToNotes(current?.body).join('\n'),
+    pubDate,
+    notes: releaseBodyToNotes(release.body).join('\n'),
   });
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, 'latest.json'), JSON.stringify(manifest, null, 2) + '\n');

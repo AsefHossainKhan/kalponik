@@ -475,8 +475,8 @@ with `adb install -r <apk>` or by copying it to the phone.
 ### 9.4 Or let GitHub build it
 
 [`.github/workflows/kalponik-android.yml`](.github/workflows/kalponik-android.yml)
-builds and attaches the signed APK when a release tagged `kalponik-vX.Y.Z` is
-published. In your fork, change its `PUBLIC_URL` to your instance and add
+builds the signed APK and publishes it as a GitHub Release when you push a
+`kalponik-vX.Y.Z` tag. In your fork, change its `PUBLIC_URL` to your instance and add
 these repository secrets:
 
 | Secret | Value |
@@ -487,7 +487,18 @@ these repository secrets:
 | `KALPONIK_SUPABASE_URL` | `https://<ref>.supabase.co` |
 | `KALPONIK_SUPABASE_ANON_KEY` | the legacy `anon` key |
 
-The tag sets the version, and each tag must be higher than the last.
+Then push an annotated tag. Its message becomes the release notes, one change
+per line:
+
+```bash
+git tag -a kalponik-v1.0.0 -m "First change" -m "Second change"
+git push origin kalponik-v1.0.0
+```
+
+The tag sets the version, and each tag must be higher than the last release.
+The release stays a draft until its files are attached, so if a run fails, the
+app keeps seeing the previous release; fix the cause and re-run it from the
+Actions tab.
 
 ## 10. Running it
 
