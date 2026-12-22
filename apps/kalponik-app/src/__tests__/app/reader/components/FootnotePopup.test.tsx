@@ -21,14 +21,17 @@ const hoisted = vi.hoisted(() => ({
   handlers: [] as EventTarget[],
   onLinkClick: { current: null as ((event: Event) => void) | null },
   goTo: vi.fn(),
+  handle: vi.fn((..._args: unknown[]): Promise<void> | undefined => Promise.resolve()),
   showTransientHighlight: vi.fn(),
   isLinkTargetVisible: vi.fn(),
   applyLinkHitArea: vi.fn(),
+  startLinkJump: vi.fn(),
+  viewSettings: {} as { openNotesIn?: string },
 }));
 
 vi.mock('foliate-js/footnotes.js', () => {
   class FootnoteHandler extends EventTarget {
-    handle = vi.fn(() => Promise.resolve());
+    handle = hoisted.handle;
     constructor() {
       super();
       hoisted.handlers.push(this);
@@ -77,6 +80,7 @@ vi.mock('@/store/readerStore', () => ({
       defaultFontSize: 22,
       lineHeight: 1.8,
       fontWeight: 300,
+      ...hoisted.viewSettings,
     }),
   }),
 }));
@@ -116,6 +120,8 @@ vi.mock('@/utils/sel', () => ({
 vi.mock('@/app/reader/utils/transientHighlight', () => ({
   showTransientHighlight: hoisted.showTransientHighlight,
 }));
+
+vi.mock('@/app/reader/utils/linkJump', () => ({ startLinkJump: hoisted.startLinkJump }));
 
 vi.mock('@/app/reader/utils/annotatorUtil', () => ({
   drawAnnotationOverlay: vi.fn(),
@@ -244,6 +250,88 @@ describe('FootnotePopup link hit area', () => {
     });
 
     expect(hoisted.applyLinkHitArea).toHaveBeenCalledWith(doc);
+  });
+});
+
+describe('FootnotePopup link jumps', () => {
+  const clickLink = async () => {
+    const anchor = document.createElement('a');
+    anchor.setAttribute('href', HREF);
+    document.body.appendChild(anchor);
+    const event = new CustomEvent('link', { detail: { a: anchor, href: HREF }, cancelable: true });
+    await act(async () => {
+      hoisted.onLinkClick.current?.(event);
+    });
+    return event;
+  };
+
+  beforeEach(() => {
+    document.body.replaceChildren();
+    hoisted.handlers.length = 0;
+    hoisted.onLinkClick.current = null;
+    hoisted.goTo.mockReset();
+    hoisted.startLinkJump.mockReset();
+    hoisted.showTransientHighlight.mockReset().mockResolvedValue(null);
+    hoisted.isLinkTargetVisible.mockReset().mockReturnValue(true);
+    hoisted.handle.mockReset().mockResolvedValue(undefined);
+    hoisted.viewSettings = {};
+  });
+  afterEach(() => {
+    hoisted.handle.mockReset().mockResolvedValue(undefined);
+    hoisted.viewSettings = {};
+  });
+
+  it('starts no jump for a note shown in the popup', async () => {
+    await renderPopup();
+    await clickLink();
+    expect(hoisted.handle).toHaveBeenCalledTimes(1);
+    expect(hoisted.startLinkJump).not.toHaveBeenCalled();
+  });
+
+  it('starts a jump for a link that is not a note', async () => {
+    hoisted.handle.mockReturnValue(undefined);
+    await renderPopup();
+    const event = await clickLink();
+    expect(event.defaultPrevented).toBe(false);
+    expect(hoisted.startLinkJump).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts a jump when the note cannot be shown in the popup', async () => {
+    vi.spyOn(console, 'warn').mockImplementationOnce(() => {});
+    hoisted.handle.mockRejectedValue(new Error('no note'));
+    await renderPopup();
+    await clickLink();
+    expect(hoisted.startLinkJump).toHaveBeenCalledTimes(1);
+    expect(hoisted.goTo).toHaveBeenCalledWith(HREF);
+  });
+
+  it('starts a jump from the popup to its source', async () => {
+    await renderPopup();
+    await openFootnotePopup();
+    expect(hoisted.startLinkJump).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Jump to Location'));
+    });
+    expect(hoisted.startLinkJump).toHaveBeenCalledTimes(1);
+  });
+
+  it('jumps to notes without the popup when set to', async () => {
+    hoisted.viewSettings = { openNotesIn: 'jump' };
+    await renderPopup();
+    const event = await clickLink();
+    expect(hoisted.handle).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+    expect(hoisted.startLinkJump).toHaveBeenCalledTimes(1);
+  });
+
+  // The reader hides inline note bodies, so a jump there would show nothing.
+  it('keeps the popup for a hidden note even when set to jump', async () => {
+    hoisted.viewSettings = { openNotesIn: 'jump' };
+    hoisted.isLinkTargetVisible.mockReturnValue(false);
+    await renderPopup();
+    await clickLink();
+    expect(hoisted.handle).toHaveBeenCalledTimes(1);
+    expect(hoisted.startLinkJump).not.toHaveBeenCalled();
   });
 });
 

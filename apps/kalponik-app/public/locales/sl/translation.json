@@ -2889,5 +2889,8 @@
   "Folder not available": "Mapa ni na voljo",
   "Source code": "Izvorna koda",
   "Daily translation quota reached. Try again tomorrow.": "Dosežena je dnevna omejitev prevajanja. Poskusite znova jutri.",
-  "Daily TTS limit reached. Try again tomorrow.": "Dosežena je dnevna omejitev TTS. Poskusite znova jutri."
+  "Daily TTS limit reached. Try again tomorrow.": "Dosežena je dnevna omejitev TTS. Poskusite znova jutri.",
+  "Open Notes In": "Odpiranje opomb",
+  "Popup": "V pojavnem oknu",
+  "Jump to Note": "Skoči na opombo"
 }

@@ -2743,5 +2743,8 @@
   "Folder not available": "پوشه در دسترس نیست",
   "Source code": "کد منبع",
   "Daily translation quota reached. Try again tomorrow.": "سهمیه روزانه ترجمه تمام شد. فردا دوباره امتحان کنید.",
-  "Daily TTS limit reached. Try again tomorrow.": "سقف روزانه تبدیل متن به گفتار تمام شد. فردا دوباره امتحان کنید."
+  "Daily TTS limit reached. Try again tomorrow.": "سقف روزانه تبدیل متن به گفتار تمام شد. فردا دوباره امتحان کنید.",
+  "Open Notes In": "باز کردن یادداشت‌ها در",
+  "Popup": "پنجرهٔ بازشو",
+  "Jump to Note": "رفتن به یادداشت"
 }

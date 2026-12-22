@@ -129,6 +129,21 @@ describe('Settings > Behavior > Scroll', () => {
     );
   });
 
+  it('opens notes in the popup by default and saves the choice to jump', () => {
+    render(<ControlPanel bookKey='test' onRegisterReset={() => {}} />);
+    const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Open Notes In' });
+    expect(select.value).toBe('popup');
+    fireEvent.change(select, { target: { value: 'jump' } });
+    expect(saveViewSettings).toHaveBeenLastCalledWith(
+      {},
+      'test',
+      'openNotesIn',
+      'jump',
+      false,
+      false,
+    );
+  });
+
   it('offers Scrolled Mode for a fixed-layout book (PDF / CBZ)', () => {
     currentIsFixedLayout = true;
     render(<ControlPanel bookKey='test' onRegisterReset={() => {}} />);

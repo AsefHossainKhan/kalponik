@@ -2743,5 +2743,8 @@
   "Folder not available": "फ़ोल्डर उपलब्ध नहीं है",
   "Source code": "सोर्स कोड",
   "Daily translation quota reached. Try again tomorrow.": "दैनिक अनुवाद सीमा पूरी हो गई। कल फिर कोशिश करें।",
-  "Daily TTS limit reached. Try again tomorrow.": "दैनिक TTS सीमा पूरी हो गई। कल फिर कोशिश करें।"
+  "Daily TTS limit reached. Try again tomorrow.": "दैनिक TTS सीमा पूरी हो गई। कल फिर कोशिश करें।",
+  "Open Notes In": "नोट यहाँ खोलें",
+  "Popup": "पॉपअप",
+  "Jump to Note": "नोट पर जाएँ"
 }

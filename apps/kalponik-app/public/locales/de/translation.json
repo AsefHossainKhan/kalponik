@@ -2743,5 +2743,8 @@
   "Folder not available": "Ordner nicht verfügbar",
   "Source code": "Quellcode",
   "Daily translation quota reached. Try again tomorrow.": "Tageslimit für Übersetzungen erreicht. Versuchen Sie es morgen erneut.",
-  "Daily TTS limit reached. Try again tomorrow.": "Tägliches TTS-Limit erreicht. Versuchen Sie es morgen erneut."
+  "Daily TTS limit reached. Try again tomorrow.": "Tägliches TTS-Limit erreicht. Versuchen Sie es morgen erneut.",
+  "Open Notes In": "Anmerkungen öffnen",
+  "Popup": "Im Pop-up",
+  "Jump to Note": "Zur Anmerkung springen"
 }

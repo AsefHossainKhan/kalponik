@@ -45,6 +45,7 @@ export interface ParagraphModeConfig {
 }
 
 export type ImageViewerGesture = 'tap' | 'longPress';
+export type OpenNotesIn = 'popup' | 'jump';
 
 export const FIXED_LAYOUT_FORMATS: Set<BookFormat> = new Set(['PDF', 'CBZ']);
 
@@ -309,6 +310,8 @@ export interface BookLayout {
   /* What opens the image viewer on an image (#7145). Set per book; unset means
      long press in fixed-layout books and tap in the others. */
   imageViewerGesture?: ImageViewerGesture;
+  /* A tapped note shows in a popup, or jumps to where the book keeps it. */
+  openNotesIn: OpenNotesIn;
   volumeKeysToFlip: boolean;
   maxColumnCount: number;
   maxInlineSize: number;

@@ -2670,5 +2670,8 @@
   "Folder not available": "資料夾無法使用",
   "Source code": "原始碼",
   "Daily translation quota reached. Try again tomorrow.": "已達到每日翻譯額度，請明天再試。",
-  "Daily TTS limit reached. Try again tomorrow.": "已達到每日朗讀上限，請明天再試。"
+  "Daily TTS limit reached. Try again tomorrow.": "已達到每日朗讀上限，請明天再試。",
+  "Open Notes In": "註釋開啟方式",
+  "Popup": "彈出視窗",
+  "Jump to Note": "跳至註釋"
 }

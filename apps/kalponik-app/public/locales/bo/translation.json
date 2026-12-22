@@ -2670,5 +2670,8 @@
   "Folder not available": "ཡིག་སྣོད་མི་རག",
   "Source code": "འབྱུང་ཁུངས་ཨང་རྟགས།",
   "Daily translation quota reached. Try again tomorrow.": "ཉིན་རེའི་ཡིག་སྒྱུར་ཚད་ལ་སླེབས་སོང་། སང་ཉིན་ཡང་བསྐྱར་ཚོད་ལྟ་གནང་།",
-  "Daily TTS limit reached. Try again tomorrow.": "ཉིན་རེའི་ TTS ཚད་ལ་སླེབས་སོང་། སང་ཉིན་ཡང་བསྐྱར་ཚོད་ལྟ་གནང་།"
+  "Daily TTS limit reached. Try again tomorrow.": "ཉིན་རེའི་ TTS ཚད་ལ་སླེབས་སོང་། སང་ཉིན་ཡང་བསྐྱར་ཚོད་ལྟ་གནང་།",
+  "Open Notes In": "མཆན་འགྲེལ་ཁ་ཕྱེ་ས།",
+  "Popup": "སྒེའུ་ཁུང་།",
+  "Jump to Note": "མཆན་འགྲེལ་ལ་མཆོང་།"
 }

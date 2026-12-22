@@ -138,11 +138,13 @@ export interface FoliateView extends HTMLElement {
     canonical?: string;
     direction?: string;
   };
-  history: {
+  // Fires `index-change` when an entry is added and on every move through them.
+  history: EventTarget & {
     canGoBack: boolean;
     canGoForward: boolean;
     back: () => void;
     forward: () => void;
+    replaceState: (state: string | number | { fraction: number }) => void;
     clear: () => void;
   };
   renderer: Renderer;

@@ -2889,5 +2889,8 @@
   "Folder not available": "Папка недоступна",
   "Source code": "Вихідний код",
   "Daily translation quota reached. Try again tomorrow.": "Досягнуто денного ліміту перекладу. Спробуйте завтра.",
-  "Daily TTS limit reached. Try again tomorrow.": "Досягнуто денного ліміту TTS. Спробуйте завтра."
+  "Daily TTS limit reached. Try again tomorrow.": "Досягнуто денного ліміту TTS. Спробуйте завтра.",
+  "Open Notes In": "Відкривати примітки",
+  "Popup": "У спливному вікні",
+  "Jump to Note": "Переходити до примітки"
 }

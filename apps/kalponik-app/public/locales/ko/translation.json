@@ -2670,5 +2670,8 @@
   "Folder not available": "폴더를 사용할 수 없음",
   "Source code": "소스 코드",
   "Daily translation quota reached. Try again tomorrow.": "일일 번역 한도에 도달했습니다. 내일 다시 시도하세요.",
-  "Daily TTS limit reached. Try again tomorrow.": "일일 TTS 한도에 도달했습니다. 내일 다시 시도하세요."
+  "Daily TTS limit reached. Try again tomorrow.": "일일 TTS 한도에 도달했습니다. 내일 다시 시도하세요.",
+  "Open Notes In": "주석 여는 방식",
+  "Popup": "팝업",
+  "Jump to Note": "주석으로 이동"
 }
