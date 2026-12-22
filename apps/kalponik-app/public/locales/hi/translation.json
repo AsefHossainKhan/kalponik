@@ -26,6 +26,7 @@
   "The app was closed before the conversion finished. Please start it again.": "बदलाव पूरा होने से पहले ऐप बंद हो गया। कृपया इसे फिर से शुरू करें।",
   "This PDF couldn’t be converted. The original is unchanged.": "यह PDF बदला नहीं जा सका। मूल फ़ाइल वैसी ही है।",
   "The reflowed version is ready. The original PDF is kept.": "रीफ़्लो संस्करण तैयार है। मूल PDF रखा गया है।",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "इस PDF के कुछ अक्षर पढ़े नहीं जा सके और हो सकता है कि वे छूट गए हों। मूल फ़ाइल में कोई बदलाव नहीं हुआ है।",
   "Reading the PDF…": "PDF पढ़ा जा रहा है…",
   "PDF conversion": "PDF रूपांतरण",
   "Converting “{{title}}”": "“{{title}}” को बदला जा रहा है",

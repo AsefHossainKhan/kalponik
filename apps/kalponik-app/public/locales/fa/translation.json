@@ -26,6 +26,7 @@
   "The app was closed before the conversion finished. Please start it again.": "برنامه پیش از پایان تبدیل بسته شد. لطفاً دوباره آن را شروع کنید.",
   "This PDF couldn’t be converted. The original is unchanged.": "این PDF تبدیل نشد. فایل اصلی تغییری نکرده است.",
   "The reflowed version is ready. The original PDF is kept.": "نسخهٔ روان آماده است. PDF اصلی نگه داشته شد.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "برخی از حروف این PDF خوانده نشد و ممکن است جا افتاده باشد. فایل اصلی تغییری نکرده است.",
   "Reading the PDF…": "در حال خواندن PDF…",
   "PDF conversion": "تبدیل PDF",
   "Converting “{{title}}”": "در حال تبدیل «{{title}}»",

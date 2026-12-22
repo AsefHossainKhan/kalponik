@@ -75,6 +75,7 @@
   "The app was closed before the conversion finished. Please start it again.": "Ilova aylantirish tugamasdan yopildi. Iltimos, qaytadan boshlang.",
   "This PDF couldn’t be converted. The original is unchanged.": "Bu PDF aylantirilmadi. Asl fayl oʻzgarmagan.",
   "The reflowed version is ready. The original PDF is kept.": "Moslashuvchan versiya tayyor. Asl PDF saqlanadi.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "Ushbu PDFdagi ayrim harflarni o‘qib bo‘lmadi va ular tushib qolgan bo‘lishi mumkin. Asl nusxa o‘zgarmagan.",
   "Reading the PDF…": "PDF oʻqilmoqda…",
   "PDF conversion": "PDF aylantirish",
   "Converting “{{title}}”": "“{{title}}” aylantirilmoqda",

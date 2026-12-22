@@ -60,6 +60,7 @@
   "The app was closed before the conversion finished. Please start it again.": "Appen stängdes innan konverteringen var klar. Starta den igen.",
   "This PDF couldn’t be converted. The original is unchanged.": "Den här PDF:en kunde inte konverteras. Originalet är oförändrat.",
   "The reflowed version is ready. The original PDF is kept.": "Den flödande versionen är klar. Original-PDF:en finns kvar.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "Vissa bokstäver i denna PDF kunde inte läsas och kan saknas. Originalet är oförändrat.",
   "Reading the PDF…": "Läser PDF:en…",
   "PDF conversion": "PDF-konvertering",
   "Converting “{{title}}”": "Konverterar ”{{title}}”",

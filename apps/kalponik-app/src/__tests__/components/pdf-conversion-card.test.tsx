@@ -139,6 +139,15 @@ describe('PdfConversionCard', () => {
     expect(usePdfConversionStore.getState().job).toBeNull();
   });
 
+  it('warns about letters that could not be read, and only then', () => {
+    render(<PdfConversionCard />);
+    show({ status: 'done', resultHash: EPUB });
+    expect(screen.queryByText(/couldn’t be read/)).toBeNull();
+    show({ status: 'done', resultHash: EPUB, lettersLost: true });
+    expect(screen.getByText(/Some letters in this PDF couldn’t be read/)).toBeTruthy();
+    expect(screen.getByText(/reflowed version is ready/)).toBeTruthy();
+  });
+
   it('opens the result in the reader that has the book open, else in a new one', () => {
     render(<PdfConversionCard />);
     show({ status: 'done', resultHash: EPUB });

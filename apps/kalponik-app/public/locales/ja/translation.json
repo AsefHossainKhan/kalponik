@@ -26,6 +26,7 @@
   "The app was closed before the conversion finished. Please start it again.": "変換が終わる前にアプリが閉じられました。もう一度開始してください。",
   "This PDF couldn’t be converted. The original is unchanged.": "このPDFを変換できませんでした。元のファイルは変更されていません。",
   "The reflowed version is ready. The original PDF is kept.": "リフロー版の準備ができました。元のPDFは保持されます。",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "このPDFの一部の文字を読み取れなかったため、欠けている可能性があります。元のファイルは変更されていません。",
   "Reading the PDF…": "PDFを読み込み中…",
   "PDF conversion": "PDFの変換",
   "Converting “{{title}}”": "「{{title}}」を変換中",

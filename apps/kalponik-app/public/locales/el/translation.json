@@ -26,6 +26,7 @@
   "The app was closed before the conversion finished. Please start it again.": "Η εφαρμογή έκλεισε πριν ολοκληρωθεί η μετατροπή. Ξεκινήστε την ξανά.",
   "This PDF couldn’t be converted. The original is unchanged.": "Δεν ήταν δυνατή η μετατροπή αυτού του PDF. Το αρχικό δεν άλλαξε.",
   "The reflowed version is ready. The original PDF is kept.": "Η αναδιατασσόμενη έκδοση είναι έτοιμη. Το αρχικό PDF διατηρείται.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "Ορισμένα γράμματα σε αυτό το PDF δεν ήταν δυνατό να διαβαστούν και μπορεί να λείπουν. Το πρωτότυπο δεν έχει αλλάξει.",
   "Reading the PDF…": "Ανάγνωση του PDF…",
   "PDF conversion": "Μετατροπή PDF",
   "Converting “{{title}}”": "Μετατροπή του «{{title}}»",

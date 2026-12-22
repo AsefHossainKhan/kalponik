@@ -26,6 +26,7 @@
   "The app was closed before the conversion finished. Please start it again.": "应用在转换完成前已关闭。请重新开始转换。",
   "This PDF couldn’t be converted. The original is unchanged.": "无法转换此 PDF。原文件未更改。",
   "The reflowed version is ready. The original PDF is kept.": "重排版本已就绪。原始 PDF 已保留。",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "此 PDF 中的部分文字无法读取，可能会缺失。原文件未更改。",
   "Reading the PDF…": "正在读取 PDF…",
   "PDF conversion": "PDF 转换",
   "Converting “{{title}}”": "正在转换“{{title}}”",

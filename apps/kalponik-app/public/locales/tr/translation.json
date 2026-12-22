@@ -30,6 +30,7 @@
   "The app was closed before the conversion finished. Please start it again.": "Uygulama dönüştürme bitmeden kapatıldı. Lütfen yeniden başlatın.",
   "This PDF couldn’t be converted. The original is unchanged.": "Bu PDF dönüştürülemedi. Orijinal dosya değişmedi.",
   "The reflowed version is ready. The original PDF is kept.": "Akışkan sürüm hazır. Orijinal PDF korunur.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "Bu PDF’deki bazı harfler okunamadı ve eksik olabilir. Orijinal dosya değişmedi.",
   "Reading the PDF…": "PDF okunuyor…",
   "PDF conversion": "PDF dönüştürme",
   "Converting “{{title}}”": "“{{title}}” dönüştürülüyor",

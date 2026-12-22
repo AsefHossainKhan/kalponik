@@ -26,6 +26,7 @@
   "The app was closed before the conversion finished. Please start it again.": "བསྒྱུར་མ་ཚར་བའི་སྔོན་ལ་ཉེར་སྤྱོད་སྒོ་བརྒྱབ་འདུག ཡང་བསྐྱར་འགོ་འཛུགས་རོགས།",
   "This PDF couldn’t be converted. The original is unchanged.": "PDFའདི་བསྒྱུར་མ་ཐུབ། མ་ཡིག་ལ་འགྱུར་བ་མེད།",
   "The reflowed version is ready. The original PDF is kept.": "བསྒྲིག་རུང་པར་གཞི་གྲ་སྒྲིག་ཟིན། མ་ཡིག་PDFཉར་ཡོད།",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "PDF འདིའི་ཡི་གེ་ཁ་ཤས་ཀློག་མ་ཐུབ་པས་ཆད་ཡོད་སྲིད། མ་ཡིག་ལ་འགྱུར་བ་མེད།",
   "Reading the PDF…": "PDFཀློག་བཞིན་པ…",
   "PDF conversion": "PDFབསྒྱུར་བ།",
   "Converting “{{title}}”": "“{{title}}”བསྒྱུར་བཞིན་པ།",

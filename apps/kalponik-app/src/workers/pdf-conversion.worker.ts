@@ -10,10 +10,10 @@ const respond = (response: PdfWorkerResponse) => workerContext.postMessage(respo
 
 workerContext.onmessage = async ({ data }: MessageEvent<PdfWorkerRequest>) => {
   try {
-    const { file, title, author } = await convertPdfToEpub(data.file, data.env, {
+    const { file, title, author, lettersLost } = await convertPdfToEpub(data.file, data.env, {
       onProgress: (progress) => respond({ type: 'progress', progress }),
     });
-    respond({ type: 'success', epub: file, name: file.name, title, author });
+    respond({ type: 'success', epub: file, name: file.name, title, author, lettersLost });
   } catch (error) {
     respond({
       type: 'error',

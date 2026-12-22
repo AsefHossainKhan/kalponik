@@ -26,6 +26,7 @@
   "The app was closed before the conversion finished. Please start it again.": "Ứng dụng đã đóng trước khi chuyển đổi xong. Vui lòng bắt đầu lại.",
   "This PDF couldn’t be converted. The original is unchanged.": "Không thể chuyển đổi PDF này. Bản gốc không thay đổi.",
   "The reflowed version is ready. The original PDF is kept.": "Phiên bản linh hoạt đã sẵn sàng. PDF gốc được giữ lại.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "Không đọc được một số chữ trong PDF này nên chúng có thể bị thiếu. Bản gốc không thay đổi.",
   "Reading the PDF…": "Đang đọc PDF…",
   "PDF conversion": "Chuyển đổi PDF",
   "Converting “{{title}}”": "Đang chuyển đổi “{{title}}”",

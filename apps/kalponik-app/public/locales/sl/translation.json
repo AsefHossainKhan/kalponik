@@ -90,6 +90,7 @@
   "The app was closed before the conversion finished. Please start it again.": "Aplikacija je bila zaprta pred koncem pretvorbe. Zaženite jo znova.",
   "This PDF couldn’t be converted. The original is unchanged.": "Tega PDF-ja ni bilo mogoče pretvoriti. Izvirnik je nespremenjen.",
   "The reflowed version is ready. The original PDF is kept.": "Prilagodljiva različica je pripravljena. Izvirni PDF je ohranjen.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "Nekaterih črk v tem PDF-ju ni bilo mogoče prebrati in morda manjkajo. Izvirnik je nespremenjen.",
   "Reading the PDF…": "Branje PDF-ja…",
   "PDF conversion": "Pretvorba PDF",
   "Converting “{{title}}”": "Pretvarjanje »{{title}}«",

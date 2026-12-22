@@ -9,7 +9,7 @@ import { isTitlePage, layoutAsImage, layoutPage } from './layout';
 import { type PdfEnvironment, PdfSource, PdfWorkerError } from './pdfSource';
 import { surveyPages } from './survey';
 import type { FigureImage, PageContent, Rect } from './types';
-import { renderChapters } from './xhtml';
+import { losesLetters, renderChapters } from './xhtml';
 
 export interface PdfProgress {
   /** Pages done, out of `total`. */
@@ -153,12 +153,14 @@ export const convertPdfToEpub = async (
       report(index + 1, SURVEY_SHARE + ((1 - SURVEY_SHARE) * (index + 1)) / total);
     }
 
-    const epub = await writer.finish(renderChapters(builder.finish(), { title, language }));
+    const book = builder.finish();
+    const epub = await writer.finish(renderChapters(book, { title, language }));
     signal?.throwIfAborted();
     return {
       file: new File([epub], `${baseName(file)}.epub`, { type: 'application/epub+zip' }),
       title,
       author,
+      lettersLost: losesLetters(book),
     };
   } finally {
     await source.close();

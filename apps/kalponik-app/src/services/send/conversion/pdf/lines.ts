@@ -34,6 +34,16 @@ const charEdges = (run: Run): number[] => {
   return edges.map((edge) => run.x + edge * scale);
 };
 
+/** Give each blank the width it has on the page. PDF.js measures the blanks it
+ *  finds between words in the font's own units, which can be 20 times off. */
+export const fitBlanks = (runs: Run[]): Run[] =>
+  runs.map((run, i) => {
+    const next = runs[i + 1];
+    if (run.text.trim() || !next || next.x < run.x) return run;
+    if (Math.abs(next.y - run.y) > Math.max(next.size, run.size) * 0.6) return run;
+    return { ...run, width: next.x - run.x };
+  });
+
 /** Cut a run at the words that start close to one of the given places. */
 export const splitRunAt = (run: Run, places: number[]): Run[] => {
   const chars = [...run.text];

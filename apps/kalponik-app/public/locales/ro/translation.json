@@ -75,6 +75,7 @@
   "The app was closed before the conversion finished. Please start it again.": "Aplicația a fost închisă înainte de finalizarea conversiei. Porniți-o din nou.",
   "This PDF couldn’t be converted. The original is unchanged.": "Acest PDF nu a putut fi convertit. Originalul este neschimbat.",
   "The reflowed version is ready. The original PDF is kept.": "Versiunea adaptabilă este gata. PDF-ul original este păstrat.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "Unele litere din acest PDF nu au putut fi citite și pot lipsi. Originalul este neschimbat.",
   "Reading the PDF…": "Se citește PDF-ul…",
   "PDF conversion": "Conversie PDF",
   "Converting “{{title}}”": "Se convertește „{{title}}”",

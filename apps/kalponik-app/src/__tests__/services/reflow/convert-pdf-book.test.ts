@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Book } from '@/types/book';
 import type { EnvConfigType } from '@/services/environment';
 import type { PdfConversionOptions } from '@/services/send/conversion/pdf/convertPdf';
-import { ConversionError } from '@/services/send/conversion/types';
+import { ConversionError, type ConvertedBook } from '@/services/send/conversion/types';
 
 const queueUpload = vi.hoisted(() => vi.fn());
 vi.mock('@/services/transferManager', () => ({ transferManager: { queueUpload } }));
@@ -63,7 +63,9 @@ const appService = {
 };
 const envConfig = { getAppService: async () => appService } as unknown as EnvConfigType;
 const converted = { file: new File(['epub'], 'agents-en.epub'), title: 'agents-en', author: '' };
-const convert = vi.fn(async (_file: File, _options?: PdfConversionOptions) => converted);
+const convert = vi.fn(
+  async (_file: File, _options?: PdfConversionOptions): Promise<ConvertedBook> => converted,
+);
 const ensureAvailable = vi.fn(async (_book: Book) => true);
 const start = (book = pdf) =>
   startPdfConversion(book, { envConfig, isLoggedIn: true, ensureAvailable, convert });
@@ -100,6 +102,14 @@ describe('startPdfConversion', () => {
   it('names the file after the original one, so a new conversion is recognised', async () => {
     await start();
     expect(convert.mock.calls[0]![0].name).toBe('agents-en.pdf');
+  });
+
+  it('passes on that some letters could not be read', async () => {
+    await start();
+    expect(job()!.lettersLost).toBeFalsy();
+    convert.mockResolvedValue({ ...converted, lettersLost: true });
+    await start();
+    expect(job()).toMatchObject({ status: 'done', lettersLost: true });
   });
 
   it('fetches a PDF that is not on this device first', async () => {

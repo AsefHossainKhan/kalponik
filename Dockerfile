@@ -6,6 +6,7 @@ RUN corepack prepare pnpm@11.1.1 --activate
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/kalponik-app/package.json ./apps/kalponik-app/
+COPY apps/kalponik-app/scripts/patch-pdfjs-worker.mjs ./apps/kalponik-app/scripts/
 COPY patches/ ./patches/
 COPY packages/ ./packages/
 RUN --mount=type=cache,id=pnpm,sharing=locked,target=/pnpm/store pnpm install --frozen-lockfile

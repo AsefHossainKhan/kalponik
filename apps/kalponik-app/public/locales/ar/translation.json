@@ -26,6 +26,7 @@
   "The app was closed before the conversion finished. Please start it again.": "أُغلق التطبيق قبل انتهاء التحويل. يرجى بدؤه مرة أخرى.",
   "This PDF couldn’t be converted. The original is unchanged.": "تعذر تحويل ملف PDF هذا. لم يتغير الملف الأصلي.",
   "The reflowed version is ready. The original PDF is kept.": "النسخة المرنة جاهزة. تم الاحتفاظ بملف PDF الأصلي.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "تعذّرت قراءة بعض الحروف في ملف PDF هذا وقد تكون ناقصة. لم يتغير الملف الأصلي.",
   "Reading the PDF…": "جارٍ قراءة ملف PDF…",
   "PDF conversion": "تحويل PDF",
   "Converting “{{title}}”": "جارٍ تحويل «{{title}}»",

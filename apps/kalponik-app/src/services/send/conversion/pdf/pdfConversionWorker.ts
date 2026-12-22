@@ -40,8 +40,15 @@ const convertInWorker = (
         watch();
         onProgress?.(data.progress);
       } else if (data.type === 'success') {
-        const { epub, name, title, author } = data;
-        finish(() => resolve({ file: new File([epub], name, { type: epub.type }), title, author }));
+        const { epub, name, title, author, lettersLost } = data;
+        finish(() =>
+          resolve({
+            file: new File([epub], name, { type: epub.type }),
+            title,
+            author,
+            lettersLost,
+          }),
+        );
       } else if (data.code) {
         const { message, code } = data;
         finish(() => reject(new ConversionError(message, code as ConversionError['code'])));
