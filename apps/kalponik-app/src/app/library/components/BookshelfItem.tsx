@@ -28,6 +28,7 @@ import GroupItem from './GroupItem';
 import BookContextMenuPopup, { type BookContextMenuItem } from './BookContextMenuPopup';
 import { useOpenBook } from '../hooks/useOpenBook';
 import { useLibraryStore } from '@/store/libraryStore';
+import { findBookVersions } from '@/services/reflow/bookVersions';
 import { usePublicShelfStore } from '@/store/publicShelfStore';
 
 // A native popup blocks Tauri's main thread until the menu is dismissed and
@@ -221,6 +222,12 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
           showBookDetailsModal(book);
         },
       },
+      convertPdf: {
+        text: _('Convert to Reflowable Text'),
+        action: async () => {
+          eventDispatcher.dispatch('convert-pdf', { book });
+        },
+      },
       showInFinder: {
         text: _(fileRevealLabel),
         action: async () => {
@@ -305,6 +312,7 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
         inLibrary: !!libraryEntry && !libraryEntry.deletedAt,
         canRemove: !!publicEntry?.canRemove,
       },
+      hasReflowed: !!findBookVersions(useLibraryStore.getState().library, book),
     }).map((id) => itemOptions[id]);
   };
 

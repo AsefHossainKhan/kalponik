@@ -38,12 +38,19 @@ import BookCover from '@/components/BookCover';
 import BookCoverViewer, { useBookCoverViewer } from '@/components/BookCoverViewer';
 import Dropdown from '../Dropdown';
 import MenuItem from '../MenuItem';
+import VersionSwitch from '../VersionSwitch';
 
 interface BookDetailViewProps {
   book: Book;
   metadata: BookMetadata | null;
   fileSize: number | null;
   shareEnabled?: boolean;
+  /** Which version is shown, for a book that is both a PDF and its reflowed EPUB. */
+  version?: 'original' | 'reflowed';
+  onVersionChange?: (version: 'original' | 'reflowed') => void;
+  onConvert?: () => void;
+  onConvertAgain?: () => void;
+  onDeleteReflowed?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
   onDeleteCloudBackup?: () => void;
@@ -62,6 +69,11 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
   metadata,
   fileSize,
   shareEnabled,
+  version,
+  onVersionChange,
+  onConvert,
+  onConvertAgain,
+  onDeleteReflowed,
   onEdit,
   onDelete,
   onDeleteCloudBackup,
@@ -210,6 +222,14 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
                     onClick={onDeleteLocalCopy}
                     disabled={!book.downloadedAt && !book.absDownloadedAt}
                   />
+                  {onDeleteReflowed && (
+                    <MenuItem
+                      noIcon
+                      transient
+                      label={_('Remove Reflowed Version Only')}
+                      onClick={onDeleteReflowed}
+                    />
+                  )}
                 </div>
               </Dropdown>
             )}
@@ -233,6 +253,9 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
                     openExternalUrl(getGoodreadsSearchUrl(getBookGoodreadsQuery(book)))
                   }
                 />
+                {onConvertAgain && (
+                  <MenuItem noIcon transient label={_('Convert Again')} onClick={onConvertAgain} />
+                )}
                 {onShare && (
                   <MenuItem
                     noIcon
@@ -262,6 +285,17 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
           </div>
         </div>
       </div>
+
+      {version && onVersionChange && <VersionSwitch version={version} onChange={onVersionChange} />}
+      {onConvert && (
+        <button
+          type='button'
+          className='btn btn-contrast min-h-11 w-full transition-colors duration-150'
+          onClick={onConvert}
+        >
+          {_('Convert to Reflowable Text')}
+        </button>
+      )}
 
       <div className='text-base-content my-4'>
         <div className='metadata-others'>

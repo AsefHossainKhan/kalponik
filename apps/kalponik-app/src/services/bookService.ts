@@ -764,6 +764,12 @@ export async function importBook(
         if (existingBook.deletedAt && lookupIndex) {
           indexBookKeys(lookupIndex, existingBook, metaHash, stableHash);
         }
+        // The cloud copy was deleted with the book, but a sync can bring the
+        // row's old mark back. Clear it so the file is uploaded again. A public
+        // book's shared copy outlives one reader's entry.
+        if (existingBook.deletedAt && existingBook.shelf !== 'public') {
+          existingBook.uploadedAt = null;
+        }
         existingBook.deletedAt = null;
         existingBook.fileSyncDeletionRequestedAt = null;
       }

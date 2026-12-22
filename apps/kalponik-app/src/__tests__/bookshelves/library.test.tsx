@@ -165,6 +165,7 @@ const props = {
   handleBookDelete: async () => true,
   handleBookPurge: async () => true,
   handleBookDeleteLocalCopy: async () => true,
+  handleBookDeleteVersion: async () => true,
   handleSetSelectMode: noop,
   handleShowDetailsBook: noop,
   handleLibraryNavigation: noop,
@@ -207,6 +208,51 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+describe('a PDF with a reflowed version', () => {
+  const PDF = 'a'.repeat(32);
+  const EPUB = 'b'.repeat(32);
+  const pdf: Book = { ...books[0]!, hash: PDF, title: 'Agents PDF', format: 'PDF' };
+  const epub: Book = {
+    ...books[1]!,
+    hash: EPUB,
+    title: 'Agents EPUB',
+    metadata: { title: 'Agents', author: '', language: 'en', reflowOf: PDF },
+  };
+  const versionProps = { ...props, isSelectMode: false, libraryBooks: [pdf, epub, books[5]!] };
+  beforeEach(() => useLibraryStore.setState({ library: versionProps.libraryBooks }));
+
+  it('is one entry in every shelf', () => {
+    render(<Bookshelf {...versionProps} />);
+    expect(screen.queryByText('Agents PDF')).toBeNull();
+    expect(screen.getAllByText('Agents EPUB').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Book 5').length).toBeGreaterThan(0);
+  });
+
+  it('is deleted as an entry, but only the version whose file is gone', async () => {
+    const handleBookDelete = vi.fn(async () => true);
+    const handleBookDeleteVersion = vi.fn(async () => true);
+    render(<Bookshelf {...versionProps} {...{ handleBookDelete, handleBookDeleteVersion }} />);
+    const both = 'This deletes the original PDF and its reflowed version.';
+    const confirm = async (detail: object) => {
+      await act(async () => {
+        await eventDispatcher.dispatch('delete-books', detail);
+      });
+      await act(async () => {
+        fireEvent.click(within(screen.getByRole('alert')).getByText('Delete'));
+      });
+    };
+    await confirm({ ids: [EPUB], versionOnly: true });
+    await waitFor(() => expect(handleBookDeleteVersion).toHaveBeenCalledTimes(1));
+    expect(handleBookDelete).not.toHaveBeenCalled();
+    await act(async () => {
+      await eventDispatcher.dispatch('delete-books', { ids: [EPUB] });
+    });
+    expect(screen.getByText(both)).toBeTruthy();
+    await confirm({ ids: [EPUB] });
+    await waitFor(() => expect(handleBookDelete).toHaveBeenCalledTimes(1));
+    expect(handleBookDeleteVersion).toHaveBeenCalledTimes(1);
+  });
 });
 describe('library bookshelf integration', () => {
   it('shows the empty library state over a lingering content search', () => {

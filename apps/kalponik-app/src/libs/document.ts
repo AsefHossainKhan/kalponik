@@ -102,6 +102,10 @@ export type BookMetadata = {
   calibreColumns?: CalibreCustomColumn[];
   feedUrl?: string;
 
+  // Kalponik: on an EPUB converted from a PDF, that PDF's `Book.hash`
+  // (services/reflow/bookVersions.ts).
+  reflowOf?: string;
+
   // Audiobookshelf mirrors. An ABS stub is fileless: its identity is the
   // synthetic `abs://<serverId>/<itemId>` filePath, and the library badge is
   // drawn from duration / media type / episode count. None of those have a
@@ -230,11 +234,13 @@ let pdfWorkerURL: string | undefined;
 const PDF_MAX_IMAGE_PIXELS = 4 * 2048 * 1536;
 
 // iPadOS reports a desktop ("Macintosh") user agent; touch points give it away.
-const isMobileWebView = () =>
+export const isMobileWebView = () =>
   ['ios', 'android'].includes(getOSPlatform()) ||
   (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
 
-async function configurePDFWorker() {
+/** Set PDF.js up for this WebView and return the address of its worker. */
+export async function configurePDFWorker(): Promise<string> {
+  const workerURL = new URL(withBasePath('/vendor/pdfjs/pdf.worker.min.mjs'), location.href).href;
   // PDF.js 6 uses transferToFixedLength inside its worker, but WebKit 16 does
   // not provide it. PDF.js swallows the resulting worker error and renders an
   // empty operator list, leaving both the cover and every page blank (#6015).
@@ -242,11 +248,10 @@ async function configurePDFWorker() {
   // Huge scanned pages would otherwise be decoded to full-size bitmaps that
   // get the WebKit GPU process killed on iOS (#6521).
   const shrinkImages = isMobileWebView();
-  if (!needsTransferPolyfill && !shrinkImages) return;
+  if (!needsTransferPolyfill && !shrinkImages) return workerURL;
 
   await import('@pdfjs/pdf.min.mjs');
   const { pdfjsLib } = globalThis as typeof globalThis & { pdfjsLib: PDFJSGlobal };
-  const workerURL = new URL(withBasePath('/vendor/pdfjs/pdf.worker.min.mjs'), location.href).href;
   const prelude = [
     needsTransferPolyfill
       ? `if (!ArrayBuffer.prototype.transferToFixedLength) {
@@ -276,6 +281,7 @@ export { WorkerMessageHandler };`,
     ),
   );
   pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerURL;
+  return pdfWorkerURL;
 }
 
 // Read the ZIP central directory, resolving entry metadata. Kept standalone

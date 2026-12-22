@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BiMoon, BiSun } from 'react-icons/bi';
 import { PiGear, PiChartBar, PiCardsThree } from 'react-icons/pi';
-import { TbSunMoon } from 'react-icons/tb';
+import { TbFileText, TbSunMoon } from 'react-icons/tb';
 import { MdZoomOut, MdZoomIn, MdCheck, MdInfoOutline, MdOutlineSensors } from 'react-icons/md';
 import { MdRemove, MdAdd, MdContrast } from 'react-icons/md';
 import { MdSync, MdSyncProblem } from 'react-icons/md';
@@ -50,6 +50,9 @@ import {
 import { canToggleFullScreen, toggleFullScreen } from '@/utils/window';
 import { setCoverSpread } from '@/utils/spread';
 import MenuItem from '@/components/MenuItem';
+import VersionSwitch from '@/components/VersionSwitch';
+import { useLibraryStore } from '@/store/libraryStore';
+import { findBookVersions } from '@/services/reflow/bookVersions';
 import Menu from '@/components/Menu';
 
 interface ViewMenuProps {
@@ -73,6 +76,8 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
     useReaderStore();
   const config = useBookConfig(bookKey)!;
   const bookData = useBookData(bookKey)!;
+  const library = useLibraryStore((state) => state.library);
+  const versions = bookData?.book ? findBookVersions(library, bookData.book) : null;
   const viewSettings = getViewSettings(bookKey)!;
   const viewState = getViewState(bookKey);
 
@@ -363,6 +368,30 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
       style={{ marginRight: appService?.isMobile || window.innerWidth < 640 ? '-36px' : 0 }}
       onCancel={() => setIsDropdownOpen?.(false)}
     >
+      {versions ? (
+        <VersionSwitch
+          className='mb-2'
+          version={bookData.book!.hash === versions.original.hash ? 'original' : 'reflowed'}
+          onChange={(version) => {
+            setIsDropdownOpen?.(false);
+            eventDispatcher.dispatchSync('switch-book-version', { hash: versions[version].hash });
+          }}
+        />
+      ) : (
+        bookData.book?.format === 'PDF' && (
+          <>
+            <MenuItem
+              label={_('Convert to Reflowable Text')}
+              Icon={TbFileText}
+              onClick={() => {
+                setIsDropdownOpen?.(false);
+                eventDispatcher.dispatch('convert-pdf', { book: bookData.book });
+              }}
+            />
+            <hr aria-hidden='true' className='border-base-300 my-1' />
+          </>
+        )
+      )}
       {bookData.bookDoc?.rendition?.layout === 'pre-paginated' && (
         <>
           <div

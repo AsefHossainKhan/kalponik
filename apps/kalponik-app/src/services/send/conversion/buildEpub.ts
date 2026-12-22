@@ -5,10 +5,17 @@ import type { EpubChapter, EpubBuildMetadata, EpubImage } from './types';
 // Zero the zip timestamps so converting the same source twice yields
 // byte-identical EPUBs — that keeps the import-time hash stable and dedups
 // a book a user sends more than once.
-const zipWriteOptions = {
+export const zipWriteOptions = {
   lastAccessDate: new Date(0),
   lastModDate: new Date(0),
 };
+
+export const CONTAINER_XML = (opfPath: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">
+  <rootfiles>
+    <rootfile full-path="${opfPath}" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`;
 
 const escapeXml = (str: string): string => {
   if (!str) return '';
@@ -75,13 +82,11 @@ export async function buildEpub(
   });
   await zipWriter.add('mimetype', new TextReader('application/epub+zip'), zipWriteOptions);
 
-  const containerXml = `<?xml version="1.0" encoding="UTF-8"?>
-<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">
-  <rootfiles>
-    <rootfile full-path="content.opf" media-type="application/oebps-package+xml"/>
-  </rootfiles>
-</container>`;
-  await zipWriter.add('META-INF/container.xml', new TextReader(containerXml), zipWriteOptions);
+  await zipWriter.add(
+    'META-INF/container.xml',
+    new TextReader(CONTAINER_XML('content.opf')),
+    zipWriteOptions,
+  );
 
   // Prefer a heading-based nested navMap when the caller supplied one —
   // the EPUB reader's TOC sidebar then mirrors the article's section

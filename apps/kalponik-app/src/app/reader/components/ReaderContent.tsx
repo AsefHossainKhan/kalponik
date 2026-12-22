@@ -43,6 +43,9 @@ import {
 } from '../hooks/useNotebookDocumentCoordinator';
 import { writeTextToClipboard } from '@/utils/clipboard';
 
+import { getBookVersionGroup } from '@/services/reflow/bookVersions';
+import { useBookTransferActions } from '@/app/library/hooks/useBookTransferActions';
+import { useMakeBookAvailable } from '@/hooks/useMakeBookAvailable';
 import useBooksManager from '../hooks/useBooksManager';
 import useBookShortcuts from '../hooks/useBookShortcuts';
 import Spinner from '@/components/Spinner';
@@ -74,7 +77,7 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   const router = useRouter();
   const searchParams = useSearchParams();
   const { envConfig, appService } = useEnv();
-  const { bookKeys, dismissBook, getNextBookKey } = useBooksManager();
+  const { bookKeys, dismissBook, replaceBook, getNextBookKey } = useBooksManager();
   const { sideBarBookKey, setSideBarBookKey } = useSidebarStore();
   const { saveSettings } = useSettingsStore();
   const getConfig = useBookDataStore((s) => s.getConfig);
@@ -100,6 +103,7 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   const { user } = useAuth();
   const isInitiating = useRef(false);
   const [loading, setLoading] = useState(false);
+  const [, setDownloads] = useState<{ [key: string]: number }>({});
   const [errorLoading, setErrorLoading] = useState(false);
   const [blockedNotebookBookKey, setBlockedNotebookBookKey] = useState<string | null>(null);
   const pendingNotebookTransitionRef = useRef<(() => Promise<void>) | null>(null);
@@ -451,6 +455,45 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
     });
   };
 
+  // Kalponik: shows the other version of an open book (a PDF or its reflowed
+  // EPUB) in the same pane. Each keeps its own place, so the one being left is
+  // saved and closed like any book.
+  const { handleBookDownload } = useBookTransferActions(
+    envConfig,
+    appService,
+    useLibraryStore.getState().updateBook,
+    setDownloads,
+  );
+  const makeBookAvailable = useMakeBookAvailable({ setLoading, handleBookDownload });
+  const switchBookVersion = async (hash: string) => {
+    const openKey = bookKeys.find((key) => key.startsWith(hash));
+    if (openKey) {
+      setSideBarBookKey(openKey);
+      return;
+    }
+    const { library, getBookByHash } = useLibraryStore.getState();
+    const target = getBookByHash(hash);
+    if (!target) return;
+    const other = getBookVersionGroup(library, target)[1]?.hash;
+    const bookKey =
+      bookKeys.find((key) => other && key.startsWith(other)) ?? sideBarBookKey ?? bookKeys[0]!;
+    if (!(await makeBookAvailable(target))) return;
+    await runNotebookTransition([bookKey], async () => {
+      await saveConfigAndCloseBook(bookKey);
+      replaceBook(bookKey, hash);
+    });
+  };
+  const switchBookVersionRef = useRef(switchBookVersion);
+  switchBookVersionRef.current = switchBookVersion;
+  useEffect(() => {
+    const handleSwitch = (event: CustomEvent) => {
+      void switchBookVersionRef.current((event.detail as { hash: string }).hash);
+      return true;
+    };
+    eventDispatcher.onSync('switch-book-version', handleSwitch);
+    return () => eventDispatcher.offSync('switch-book-version', handleSwitch);
+  }, []);
+
   if (!bookKeys || bookKeys.length === 0) return null;
   const bookData = getBookData(bookKeys[0]!);
   const viewSettings = getViewSettings(bookKeys[0]!);
@@ -503,6 +546,9 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
           onClose={() => setShowDetailsBook(null)}
           handleBookMetadataUpdate={(book, metadata, tags) =>
             saveBookMetadataEdit(envConfig, book, metadata, tags, !!user)
+          }
+          onVersionSelect={({ hash }) =>
+            eventDispatcher.dispatchSync('switch-book-version', { hash })
           }
         />
       )}

@@ -37,6 +37,7 @@ import { getReadingGroup } from '@/services/readingSets/model';
 import { getBookBaseViewSettings, rebaseViewSettings } from '@/services/readingSets/resolve';
 import { BookData, useBookDataStore } from './bookDataStore';
 import { useLibraryStore } from './libraryStore';
+import { markVersionOpened } from '@/services/reflow/openVersion';
 import { clearBookProgress, getBookProgress, setBookProgress } from './readerProgressStore';
 import { uniqueId } from '@/utils/misc';
 import { getWidePages, type WidePagesOptions } from '@/utils/spread';
@@ -235,6 +236,10 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
     try {
       const appService = await envConfig.getAppService();
       const { settings } = useSettingsStore.getState();
+      // Before the row is read, so that this snapshot of it carries the choice.
+      await markVersionOpened(envConfig, id).catch((error) => {
+        console.warn('Failed to remember the version opened last:', error);
+      });
       const { getBookByHash, library } = useLibraryStore.getState();
       const book = getBookByHash(id);
       if (!book) {

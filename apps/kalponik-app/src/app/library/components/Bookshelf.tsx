@@ -71,6 +71,11 @@ import { useOpenBook } from '../hooks/useOpenBook';
 import LibrarySearchResults from './LibrarySearchResults';
 import PublicShelfAlert from './PublicShelfAlert';
 import { usePublicShelfStore } from '@/store/publicShelfStore';
+import {
+  collapseBookVersions,
+  expandVersionHashes,
+  getBookVersionGroup,
+} from '@/services/reflow/bookVersions';
 import { applyFinishedFilter, splitSearchResults } from '../utils/shelves';
 import {
   DEFAULT_BOOKSHELF_ID,
@@ -98,6 +103,8 @@ interface BookshelfProps {
   handleBookDelete: (book: Book, syncBooks?: boolean) => Promise<boolean>;
   handleBookPurge: (book: Book, syncBooks?: boolean) => Promise<boolean>;
   handleBookDeleteLocalCopy: (book: Book, syncBooks?: boolean) => Promise<boolean>;
+  /** Deletes this file alone; `handleBookDelete` takes a book's other version with it. */
+  handleBookDeleteVersion: (book: Book, syncBooks?: boolean) => Promise<boolean>;
   handleSetSelectMode: (selectMode: boolean) => void;
   handleShowDetailsBook: (book: Book) => void;
   handleLibraryNavigation: (targetGroup: string, shelfId?: string) => void;
@@ -111,6 +118,12 @@ interface BookshelfProps {
 
 const DEFAULT_FOOTER_HEIGHT = 34;
 
+/** A status the user sets is the book's, so both of its versions take it. */
+const withVersionsStatus = (book: Book, status: ReadingStatus | undefined): Book[] =>
+  getBookVersionGroup(useLibraryStore.getState().library, book).map((version) =>
+    withReadingStatus(version, status),
+  );
+
 const Bookshelf: React.FC<BookshelfProps> = ({
   libraryBooks,
   isSelectMode,
@@ -123,6 +136,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({
   handleBookDelete,
   handleBookPurge,
   handleBookDeleteLocalCopy,
+  handleBookDeleteVersion,
   handleSetSelectMode,
   handleShowDetailsBook,
   handleLibraryNavigation,
@@ -205,6 +219,8 @@ const Bookshelf: React.FC<BookshelfProps> = ({
   const [showSelectModeActions, setShowSelectModeActions] = useState(false);
   const [selectModeActionsHeight, setSelectModeActionsHeight] = useState(0);
   const [bookIdsToDelete, setBookIdsToDelete] = useState<string[]>([]);
+  // Kalponik: delete one version of a book with two, as when its file is gone.
+  const [deleteVersionOnly, setDeleteVersionOnly] = useState(false);
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
   const [showStatusAlert, setShowStatusAlert] = useState(false);
   const [showGroupingModal, setShowGroupingModal] = useState(false);
@@ -268,8 +284,13 @@ const Bookshelf: React.FC<BookshelfProps> = ({
   // the one settings field it reads keeps unrelated settings writes from
   // re-filtering and re-sorting every shelf.
   const absServers = useABSServerStore((state) => state.servers);
+  // Kalponik: a PDF and its reflowed version show as one book. Only here, not in
+  // `libraryBooks`, which the dialogs below save back as the whole library.
   const allVisibleBooks = useMemo(
-    () => libraryBooks.filter((book) => !book.deletedAt && !isAbsBookOrphaned(book)),
+    () =>
+      collapseBookVersions(
+        libraryBooks.filter((book) => !book.deletedAt && !isAbsBookOrphaned(book)),
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [libraryBooks, absServers, settings.absServers],
   );
@@ -573,8 +594,16 @@ const Bookshelf: React.FC<BookshelfProps> = ({
   // Toggling "purge all reading data" on the confirmation routes the whole
   // batch through the purge path, which also wipes each book's reading-data
   // sidecars (config/nav) instead of leaving the metadata folder behind.
-  const confirmDelete = (purgeData: boolean) =>
-    runDeletion(getBooksToDelete(), purgeData ? handleBookPurge : handleBookDelete);
+  const deletesBothVersions = () => {
+    const [book, ...rest] = getBooksToDelete();
+    if (!book || rest.length || deleteVersionOnly) return false;
+    return getBookVersionGroup(useLibraryStore.getState().library, book).length > 1;
+  };
+
+  const confirmDelete = (purgeData: boolean) => {
+    const deleteBook = deleteVersionOnly ? handleBookDeleteVersion : handleBookDelete;
+    return runDeletion(getBooksToDelete(), purgeData ? handleBookPurge : deleteBook);
+  };
 
   // "Remove from Device Only" (#7318) skips the selected books that would be
   // left with no copy anywhere, or that have nothing on this device.
@@ -588,6 +617,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     // for deletion, not just the books whose own `groupId` happens to
     // match the top-level group's id.
     setBookIdsToDelete(expandBookshelfSelection(getSelectedBooks(), sortedBookshelfItems));
+    setDeleteVersionOnly(false);
     setShowSelectModeActions(false);
     setShowDeleteAlert(true);
   };
@@ -598,7 +628,8 @@ const Bookshelf: React.FC<BookshelfProps> = ({
   };
 
   const tagSelectedBooks = () => {
-    setTagBookHashes(expandBookshelfSelection(getSelectedBooks(), sortedBookshelfItems));
+    const hashes = expandBookshelfSelection(getSelectedBooks(), sortedBookshelfItems);
+    setTagBookHashes(expandVersionHashes(libraryBooks, hashes));
     setShowSelectModeActions(false);
   };
 
@@ -829,7 +860,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     for (const id of selectedIds) {
       const book = filteredBooks.find((b) => b.hash === id);
       if (book) {
-        booksToUpdate.push(withReadingStatus(book, status));
+        booksToUpdate.push(...withVersionsStatus(book, status));
       }
     }
 
@@ -844,15 +875,15 @@ const Bookshelf: React.FC<BookshelfProps> = ({
 
   const handleUpdateReadingStatus = useCallback(
     async (book: Book, status: ReadingStatus | undefined) => {
-      const updatedBook = withReadingStatus(book, status);
-      await updateBooks(envConfig, [updatedBook]);
+      await updateBooks(envConfig, withVersionsStatus(book, status));
     },
     [envConfig, updateBooks],
   );
 
   const handleDeleteBooksIntent = (event: CustomEvent) => {
-    const { ids } = event.detail;
+    const { ids, versionOnly } = event.detail;
     setBookIdsToDelete(ids);
+    setDeleteVersionOnly(!!versionOnly);
     setShowSelectModeActions(false);
     setShowDeleteAlert(true);
   };
@@ -1214,7 +1245,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({
         <ModalPortal>
           <GroupingModal
             libraryBooks={libraryBooks}
-            selectedBooks={selectedBooks}
+            selectedBooks={expandVersionHashes(libraryBooks, selectedBooks)}
             parentGroupName={getGroupName(groupId) || ''}
             renameGroupName={findSelectedManualGroup(selectedBooks, sortedBookshelfItems)?.name}
             onCancel={() => {
@@ -1253,10 +1284,14 @@ const Bookshelf: React.FC<BookshelfProps> = ({
         >
           <DeleteConfirmAlert
             title={_('Confirm Deletion')}
-            message={_('Are you sure to delete {{count}} selected book(s)?', {
-              count: getBooksToDelete().length,
-            })}
-            showPurgeToggle
+            message={
+              deletesBothVersions()
+                ? _('This deletes the original PDF and its reflowed version.')
+                : _('Are you sure to delete {{count}} selected book(s)?', {
+                    count: getBooksToDelete().length,
+                  })
+            }
+            showPurgeToggle={!deleteVersionOnly}
             deviceOnlyCount={getBooksToDelete().filter(canRemoveFromDeviceOnly).length}
             onCancel={() => {
               deletionRunRef.current++;

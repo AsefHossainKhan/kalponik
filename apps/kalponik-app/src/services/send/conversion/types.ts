@@ -61,7 +61,9 @@ export class ConversionError extends Error {
       | 'parse_failed'
       | 'fetch_failed'
       | 'fetch_transient'
-      | 'login_wall',
+      | 'login_wall'
+      | 'no_text_layer'
+      | 'password_required',
   ) {
     super(message);
     this.name = 'ConversionError';
