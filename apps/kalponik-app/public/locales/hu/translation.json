@@ -75,6 +75,7 @@
   "The app was closed before the conversion finished. Please start it again.": "Az alkalmazás bezárult az átalakítás befejezése előtt. Indítsa el újra.",
   "This PDF couldn’t be converted. The original is unchanged.": "Ezt a PDF-et nem sikerült átalakítani. Az eredeti változatlan.",
   "The reflowed version is ready. The original PDF is kept.": "Az újratördelt változat elkészült. Az eredeti PDF megmarad.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "A PDF néhány betűjét nem sikerült beolvasni, ezért hiányozhatnak. Az eredeti nem változott.",
   "Reading the PDF…": "PDF beolvasása…",
   "PDF conversion": "PDF-átalakítás",
   "Converting “{{title}}”": "„{{title}}” átalakítása",

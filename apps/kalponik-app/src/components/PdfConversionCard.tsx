@@ -192,6 +192,13 @@ const PdfConversionCard: React.FC = () => {
           >
             {statusMessage()}
           </p>
+          {job.status === 'done' && job.lettersLost && (
+            <p className='text-base-content/80 text-sm' role='status'>
+              {_(
+                'Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.',
+              )}
+            </p>
+          )}
           {running && (
             <p className='text-base-content/70 text-xs'>
               {_('The original PDF is kept. Both versions use storage.')}

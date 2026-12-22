@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { EpubWriter } from '@/services/send/conversion/pdf/epubWriter';
-import { renderChapters } from '@/services/send/conversion/pdf/xhtml';
+import { losesLetters, renderChapters } from '@/services/send/conversion/pdf/xhtml';
 import { Vocabulary } from '@/services/send/conversion/pdf/inline';
 import type { Block, Book } from '@/services/send/conversion/pdf/types';
 import { configureZip } from '@/utils/zip';
@@ -19,6 +19,36 @@ const parse = (xhtml: string) => {
   expect(doc.getElementsByTagName('parsererror')).toHaveLength(0);
   return doc;
 };
+
+describe('losesLetters', () => {
+  const lost = 'a\0b';
+  test.each<[string, Partial<Book>]>([
+    ['a paragraph', { blocks: [p(lost)] }],
+    ['a glyph shown as a box', { blocks: [p('a\uffffb')] }],
+    [
+      'a list item',
+      {
+        blocks: [
+          p('', {
+            type: 'item',
+            level: 0,
+            ordered: false,
+            paragraphs: [[{ text: lost }]],
+          } as never),
+        ],
+      },
+    ],
+    ['a table', { blocks: [p('', { type: 'table', rows: [[[{ text: lost }]]] } as never)] }],
+    ['code', { blocks: [p('', { type: 'code', lines: [lost] } as never)] }],
+    ['a note', { notes: [{ id: 'n', marker: '1', page: 0, content: [{ text: lost }] }] }],
+  ])('sees them in %s', (_where, extra) => {
+    expect(losesLetters(book([], extra))).toBe(true);
+  });
+  test('passes text that is whole, and pictures that still show theirs', () => {
+    const picture = { type: 'figure', kind: 'equation', alt: lost } as never;
+    expect(losesLetters(book([p('আমি\ttext\n'), p('', picture)]))).toBe(false);
+  });
+});
 
 describe('renderChapters', () => {
   test('starts a chapter at each top-level contents entry and links across files', () => {

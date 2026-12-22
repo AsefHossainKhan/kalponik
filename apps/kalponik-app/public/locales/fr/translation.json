@@ -26,6 +26,7 @@
   "The app was closed before the conversion finished. Please start it again.": "L’application a été fermée avant la fin de la conversion. Veuillez la relancer.",
   "This PDF couldn’t be converted. The original is unchanged.": "Ce PDF n’a pas pu être converti. L’original est inchangé.",
   "The reflowed version is ready. The original PDF is kept.": "La version adaptable est prête. Le PDF d’origine est conservé.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "Certaines lettres de ce PDF n’ont pas pu être lues et peuvent manquer. L’original est inchangé.",
   "Reading the PDF…": "Lecture du PDF…",
   "PDF conversion": "Conversion de PDF",
   "Converting “{{title}}”": "Conversion de « {{title}} »",

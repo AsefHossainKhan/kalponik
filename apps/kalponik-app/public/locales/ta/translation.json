@@ -57,6 +57,7 @@
   "The app was closed before the conversion finished. Please start it again.": "மாற்றம் முடியும் முன் செயலி மூடப்பட்டது. மீண்டும் தொடங்கவும்.",
   "This PDF couldn’t be converted. The original is unchanged.": "இந்த PDF ஐ மாற்ற முடியவில்லை. அசல் மாறவில்லை.",
   "The reflowed version is ready. The original PDF is kept.": "மறுபாயும் பதிப்பு தயார். அசல் PDF வைக்கப்பட்டுள்ளது.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "இந்த PDF இல் சில எழுத்துகளைப் படிக்க முடியவில்லை, அவை விடுபட்டிருக்கலாம். அசல் மாறவில்லை.",
   "Reading the PDF…": "PDF படிக்கப்படுகிறது…",
   "PDF conversion": "PDF மாற்றம்",
   "Converting “{{title}}”": "“{{title}}” மாற்றப்படுகிறது",

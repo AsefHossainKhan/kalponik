@@ -26,6 +26,7 @@
   "The app was closed before the conversion finished. Please start it again.": "Застосунок було закрито до завершення перетворення. Запустіть його знову.",
   "This PDF couldn’t be converted. The original is unchanged.": "Не вдалося перетворити цей PDF. Оригінал не змінено.",
   "The reflowed version is ready. The original PDF is kept.": "Адаптивна версія готова. Оригінальний PDF збережено.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "Деякі літери в цьому PDF не вдалося прочитати, і їх може бракувати. Оригінал не змінено.",
   "Reading the PDF…": "Читання PDF…",
   "PDF conversion": "Перетворення PDF",
   "Converting “{{title}}”": "Перетворення «{{title}}»",

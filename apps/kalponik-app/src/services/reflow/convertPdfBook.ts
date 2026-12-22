@@ -127,7 +127,7 @@ const convertBook = async (book: Book, deps: PdfConversionDeps, signal: AbortSig
   await copyChosenCover(appService, source, reflowed);
   await updateBooks(envConfig, [reflowed]);
   queueImportUpload(reflowed, { settings, isLoggedIn });
-  return reflowed;
+  return { reflowed, lettersLost: converted.lettersLost };
 };
 
 const toFailure = (error: unknown): PdfConversionFailure => {
@@ -154,8 +154,8 @@ export const startPdfConversion = async (book: Book, deps: PdfConversionDeps): P
   setJob({ book, status: 'downloading', page: 0, total: 0, fraction: 0, hidden: false });
   markStarted(book);
   try {
-    const reflowed = await withLiveLock(() => convertBook(book, deps, signal));
-    updateJob({ status: 'done', resultHash: reflowed.hash, hidden: false });
+    const { reflowed, lettersLost } = await withLiveLock(() => convertBook(book, deps, signal));
+    updateJob({ status: 'done', resultHash: reflowed.hash, lettersLost, hidden: false });
   } catch (error) {
     if (signal.aborted || (error as Error)?.name === 'AbortError') {
       setJob(null);

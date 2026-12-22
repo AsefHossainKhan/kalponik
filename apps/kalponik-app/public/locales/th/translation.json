@@ -56,6 +56,7 @@
   "The app was closed before the conversion finished. Please start it again.": "แอปถูกปิดก่อนการแปลงเสร็จสิ้น โปรดเริ่มใหม่อีกครั้ง",
   "This PDF couldn’t be converted. The original is unchanged.": "แปลง PDF นี้ไม่ได้ ไฟล์ต้นฉบับไม่เปลี่ยนแปลง",
   "The reflowed version is ready. The original PDF is kept.": "เวอร์ชันปรับตามจอพร้อมแล้ว PDF ต้นฉบับยังคงอยู่",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "อ่านตัวอักษรบางตัวใน PDF นี้ไม่ได้ จึงอาจขาดหายไป ต้นฉบับไม่มีการเปลี่ยนแปลง",
   "Reading the PDF…": "กำลังอ่าน PDF…",
   "PDF conversion": "การแปลง PDF",
   "Converting “{{title}}”": "กำลังแปลง “{{title}}”",

@@ -7,6 +7,32 @@ import type { Block, Book, Chapter, Inline, Note } from './types';
 const FORBIDDEN =
   /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
 
+/** What stands for a letter that the PDF doesn't identify. */
+const UNREAD = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffd\uffff]/;
+
+/** Whether text of the book is missing letters the PDF doesn't identify.
+ *  Pictures don't count: they still show theirs. */
+export const losesLetters = ({ blocks, notes }: Book): boolean => {
+  const unread = (content: Inline[] = []) => content.some((i) => UNREAD.test(i.text));
+  return (
+    notes.some((note) => unread(note.content)) ||
+    blocks.some((block) => {
+      switch (block.type) {
+        case 'figure':
+          return unread(block.caption);
+        case 'item':
+          return block.paragraphs.some(unread);
+        case 'table':
+          return block.rows.some((row) => row.some(unread));
+        case 'code':
+          return block.lines.some((line) => UNREAD.test(line));
+        default:
+          return unread(block.content);
+      }
+    })
+  );
+};
+
 export const escapeXml = (text: string): string =>
   text
     // PDF.js's mark for a glyph the PDF gives no character for.

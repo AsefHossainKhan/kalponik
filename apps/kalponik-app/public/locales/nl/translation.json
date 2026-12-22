@@ -49,6 +49,7 @@
   "The app was closed before the conversion finished. Please start it again.": "De app werd gesloten voordat het omzetten klaar was. Start het opnieuw.",
   "This PDF couldn’t be converted. The original is unchanged.": "Deze PDF kon niet worden omgezet. Het origineel is ongewijzigd.",
   "The reflowed version is ready. The original PDF is kept.": "De doorlopende versie is klaar. De originele PDF blijft bewaard.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "Sommige letters in deze PDF konden niet worden gelezen en ontbreken mogelijk. Het origineel is ongewijzigd.",
   "Reading the PDF…": "PDF lezen…",
   "PDF conversion": "PDF-omzetting",
   "Converting “{{title}}”": "‘{{title}}’ omzetten",

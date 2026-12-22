@@ -57,6 +57,7 @@
   "The app was closed before the conversion finished. Please start it again.": "রূপান্তর শেষ হওয়ার আগেই অ্যাপটি বন্ধ হয়ে গেছে। অনুগ্রহ করে আবার শুরু করুন।",
   "This PDF couldn’t be converted. The original is unchanged.": "এই PDF রূপান্তর করা যায়নি। মূল ফাইল অপরিবর্তিত আছে।",
   "The reflowed version is ready. The original PDF is kept.": "রিফ্লো সংস্করণ তৈরি। মূল PDF রাখা হয়েছে।",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "এই PDF-এর কিছু অক্ষর পড়া যায়নি, তাই সেগুলো বাদ পড়ে থাকতে পারে। মূল ফাইল অপরিবর্তিত আছে।",
   "Reading the PDF…": "PDF পড়া হচ্ছে…",
   "PDF conversion": "PDF রূপান্তর",
   "Converting “{{title}}”": "“{{title}}” রূপান্তর হচ্ছে",

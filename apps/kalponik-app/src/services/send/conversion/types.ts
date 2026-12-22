@@ -13,6 +13,8 @@ export interface ConvertedBook {
   file: File;
   title: string;
   author: string;
+  /** Some letters of the source could not be read and are missing. */
+  lettersLost?: boolean;
 }
 
 /** One chapter of body-inner HTML (already sanitized). */

@@ -3,12 +3,12 @@ import { convertPdfToEpubWithWorker } from '@/services/send/conversion/pdf/pdfCo
 import { DocumentLoader } from '@/libs/document';
 
 /** A PDF with the given page contents, in Helvetica (F1) and its bold (F2). */
-const makePdf = (pages: string[], outline?: string): File => {
+const makePdf = (pages: string[], outline?: string, font = '/Type1 /BaseFont /Helvetica'): File => {
   const first = 7;
   const objects = [
     `<< /Type /Catalog /Pages 2 0 R ${outline ? '/Outlines 5 0 R' : ''} >>`,
     `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${first + i * 2} 0 R`).join(' ')}] >>`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Type /Font /Subtype ${font} >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
     '<< /Type /Outlines /First 6 0 R /Last 6 0 R /Count 1 >>',
     `<< /Title (${outline ?? ''}) /Parent 5 0 R /Dest [${first} 0 R /XYZ 57 760 0] >>`,
@@ -82,11 +82,12 @@ describe('PDF to EPUB, end to end', () => {
 
   test('makes a book the reader opens, with contents, text and figures', async () => {
     const seen: number[] = [];
-    const { file, title } = await convertPdfToEpubWithWorker(book, {
+    const { file, title, lettersLost } = await convertPdfToEpubWithWorker(book, {
       onProgress: ({ fraction }) => seen.push(fraction),
     });
     expect(file.name).toBe('Sample.epub');
     expect(title).toBe('Sample');
+    expect(lettersLost).toBe(false);
     expect(seen.at(-1)).toBe(1);
     expect([...seen].sort((a, b) => a - b)).toEqual(seen);
 
@@ -97,6 +98,14 @@ describe('PDF to EPUB, end to end', () => {
     expect(doc.querySelector('figure img')!.getAttribute('src')).toMatch(/\.webp$/);
     expect(doc.querySelector('figcaption')!.textContent).toBe('Figure 1: Two boxes');
     expect([...doc.querySelectorAll('body > p')]).toHaveLength(3);
+  });
+
+  test('says so when letters had no character to them', async () => {
+    const { lettersLost } = await convertPdfToEpubWithWorker(
+      // A code that the font says nothing about.
+      makePdf([prose(760, 'e\\001d.')], undefined, '/TrueType /BaseFont /Arial'),
+    );
+    expect(lettersLost).toBe(true);
   });
 
   test('says so when a PDF has no text layer', async () => {

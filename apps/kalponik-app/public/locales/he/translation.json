@@ -89,6 +89,7 @@
   "The app was closed before the conversion finished. Please start it again.": "האפליקציה נסגרה לפני סיום ההמרה. יש להתחיל אותה מחדש.",
   "This PDF couldn’t be converted. The original is unchanged.": "לא ניתן היה להמיר את ה-PDF. הקובץ המקורי לא השתנה.",
   "The reflowed version is ready. The original PDF is kept.": "הגרסה הגמישה מוכנה. ה-PDF המקורי נשמר.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "לא ניתן היה לקרוא חלק מהאותיות ב-PDF הזה, וייתכן שהן חסרות. המקור לא השתנה.",
   "Reading the PDF…": "קורא את ה-PDF…",
   "PDF conversion": "המרת PDF",
   "Converting “{{title}}”": "ממיר את ”{{title}}“",

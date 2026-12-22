@@ -57,6 +57,7 @@
   "The app was closed before the conversion finished. Please start it again.": "පරිවර්තනය අවසන් වීමට පෙර යෙදුම වසා දමන ලදී. කරුණාකර නැවත අරඹන්න.",
   "This PDF couldn’t be converted. The original is unchanged.": "මෙම PDF පරිවර්තනය කළ නොහැකි විය. මුල් ගොනුව නොවෙනස්ව ඇත.",
   "The reflowed version is ready. The original PDF is kept.": "නම්‍ය අනුවාදය සූදානම්. මුල් PDF රඳවා ඇත.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "මෙම PDF හි සමහර අකුරු කියවීමට නොහැකි වූ අතර ඒවා අතුරුදහන් විය හැක. මුල් ගොනුව වෙනස් වී නැත.",
   "Reading the PDF…": "PDF කියවමින්…",
   "PDF conversion": "PDF පරිවර්තනය",
   "Converting “{{title}}”": "“{{title}}” පරිවර්තනය කරමින්",

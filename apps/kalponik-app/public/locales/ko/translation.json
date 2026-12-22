@@ -26,6 +26,7 @@
   "The app was closed before the conversion finished. Please start it again.": "변환이 끝나기 전에 앱이 닫혔습니다. 다시 시작해 주세요.",
   "This PDF couldn’t be converted. The original is unchanged.": "이 PDF를 변환할 수 없습니다. 원본은 그대로입니다.",
   "The reflowed version is ready. The original PDF is kept.": "리플로우 버전이 준비되었습니다. 원본 PDF는 유지됩니다.",
+  "Some letters in this PDF couldn’t be read and may be missing. The original is unchanged.": "이 PDF의 일부 글자를 읽을 수 없어 누락되었을 수 있습니다. 원본은 변경되지 않았습니다.",
   "Reading the PDF…": "PDF 읽는 중…",
   "PDF conversion": "PDF 변환",
   "Converting “{{title}}”": "“{{title}}” 변환 중",

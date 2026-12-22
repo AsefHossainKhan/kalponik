@@ -9,5 +9,12 @@ export interface PdfWorkerRequest {
 export type PdfWorkerResponse =
   | { type: 'progress'; progress: PdfProgress }
   /** The book travels as a Blob, which the browser hands over uncopied. */
-  | { type: 'success'; epub: Blob; name: string; title: string; author: string }
+  | {
+      type: 'success';
+      epub: Blob;
+      name: string;
+      title: string;
+      author: string;
+      lettersLost?: boolean;
+    }
   | { type: 'error'; message: string; code?: string };

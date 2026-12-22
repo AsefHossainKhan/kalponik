@@ -29,6 +29,8 @@ export interface PdfConversionJob {
   failure?: PdfConversionFailure;
   /** Hash of the finished reflowed version. */
   resultHash?: string;
+  /** Some letters of the PDF could not be read and are missing from it. */
+  lettersLost?: boolean;
   /** The user put the progress card away; the job goes on. */
   hidden: boolean;
 }

@@ -1,9 +1,11 @@
 import type * as PDFJS from '@pdfjs/pdf.mjs';
+import { type ContentItem, spellItems } from './actualText';
+import { isDrawnOrder, toTypedOrder } from './bangla';
 import { fontTraits } from './fonts';
 import { grow, intersect } from './geometry';
 import { extractGraphics } from './graphics';
 import { extractInks } from './inks';
-import { splitRunByLinks } from './lines';
+import { fitBlanks, splitRunByLinks } from './lines';
 import type { LinkArea, OutlineEntry, PageContent, Rect, Run } from './types';
 
 export interface PdfEnvironment {
@@ -262,9 +264,13 @@ export class PdfSource {
   /** How much text a page has; cheaper than reading it in full. */
   async countText(index: number): Promise<{ text: string }> {
     const page = await this.pdf.getPage(index + 1);
-    const { items } = await page.getTextContent();
+    const { items } = await page.getTextContent({ includeMarkedContent: true });
     page.cleanup();
-    return { text: items.map((i) => ('str' in i ? i.str : '')).join(' ') };
+    return {
+      text: spellItems(items as ContentItem[])
+        .map((i) => i.str)
+        .join(' '),
+    };
   }
 
   async readPage(index: number): Promise<PageContent> {
@@ -273,7 +279,7 @@ export class PdfSource {
     const { width, height, transform } = viewport;
     // The operator list also loads the fonts, whose names say bold or italic.
     const operators = await page.getOperatorList();
-    const content = await page.getTextContent();
+    const content = await page.getTextContent({ includeMarkedContent: true });
 
     const box = ([x0, y0, x1, y1]: number[]): Rect => {
       const [ax, ay] = viewport.convertToViewportPoint(x0!, y0!) as [number, number];
@@ -310,14 +316,17 @@ export class PdfSource {
 
     const runs: Run[] = [];
     let previous: Run | undefined;
-    for (const item of content.items) {
-      if (!('str' in item) || !item.str) continue;
+    // The spelling given for a formula is its source code, as LaTeX has it.
+    const items = spellItems(content.items as ContentItem[], (i) => fontOf(i.fontName).math);
+    const drawnOrder = isDrawnOrder(items.map((i) => i.str).join(''));
+    for (const item of items) {
+      if (!item.str) continue;
       const [a, b, c, d, x, y] = this.lib.Util.transform(transform, item.transform) as number[];
       // Text turned on its side is a label in a figure or a stamp in a margin.
       if (Math.abs(b!) > Math.abs(a!) * 0.05) continue;
       const { name, ...traits } = fontOf(item.fontName);
       const run: Run = {
-        text: item.str,
+        text: drawnOrder ? toTypedOrder(item.str) : item.str,
         x: x!,
         y: y!,
         width: item.width,
@@ -335,14 +344,14 @@ export class PdfSource {
         continue;
       }
       previous = run;
-      runs.push(...splitRunByLinks(run, links));
+      runs.push(run);
     }
 
     return {
       index,
       width,
       height,
-      runs,
+      runs: fitBlanks(runs).flatMap((run) => splitRunByLinks(run, links)),
       ...extractGraphics(
         operators.fnArray,
         operators.argsArray,
