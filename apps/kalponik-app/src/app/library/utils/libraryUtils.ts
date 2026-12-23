@@ -11,6 +11,7 @@ import {
   getContributorNames,
   isCurrentlyReadingBook,
 } from '@/utils/book';
+import { foldValue } from '@/utils/containsSearch';
 import { md5Fingerprint } from '@/utils/md5';
 import type { TranslationFunc } from '@/hooks/useTranslation';
 import { stubTranslation as _ } from '@/utils/misc';
@@ -309,39 +310,38 @@ export const applyBookTagEdits = (
 const getBookValuesText = (book: Book): string =>
   [...getBookTags(book), ...getBookSubjects(book)].join(' ');
 
-export const createBookFilter = (queryTerm: string | null) => (item: Book) => {
-  if (!queryTerm) return true;
-  if (item.deletedAt) return false;
-  let searchTerm: RegExp;
-  try {
-    searchTerm = new RegExp(queryTerm, 'i');
-  } catch {
-    const lowerQuery = queryTerm.toLowerCase();
-    const title = formatTitle(item.title).toLowerCase();
-    const authors = formatAuthors(item.author).toLowerCase();
+const FILTER_FOLD = { matchCase: false, matchDiacritics: false };
 
-    return (
-      title.includes(lowerQuery) ||
-      authors.includes(lowerQuery) ||
-      item.format.toLowerCase().includes(lowerQuery) ||
-      (item.groupName && item.groupName.toLowerCase().includes(lowerQuery)) ||
-      (item.metadata?.description &&
-        item.metadata.description.toLowerCase().includes(lowerQuery)) ||
-      getBookValuesText(item).toLowerCase().includes(lowerQuery) ||
-      getCalibreColumnsText(item).toLowerCase().includes(lowerQuery)
-    );
+/**
+ * Matches a book's title, author and other details against what was typed:
+ * as plain text first, ignoring case, accents and the kind of quotes (phone
+ * keyboards type curly ones), then as a regular expression.
+ */
+export const createBookFilter = (queryTerm: string | null) => {
+  const needle = foldValue((queryTerm ?? '').trim(), FILTER_FOLD);
+  let pattern: RegExp | null = null;
+  try {
+    pattern = queryTerm ? new RegExp(queryTerm, 'i') : null;
+  } catch {
+    // Not a valid pattern: plain text only.
   }
-  const title = formatTitle(item.title);
-  const authors = formatAuthors(item.author);
-  return (
-    searchTerm.test(title) ||
-    searchTerm.test(authors) ||
-    searchTerm.test(item.format) ||
-    (item.groupName && searchTerm.test(item.groupName)) ||
-    (item.metadata?.description && searchTerm.test(item.metadata?.description)) ||
-    searchTerm.test(getBookValuesText(item)) ||
-    searchTerm.test(getCalibreColumnsText(item))
-  );
+  const matches = (value: string | undefined) =>
+    !!value &&
+    ((!!needle && foldValue(value, FILTER_FOLD).includes(needle)) || !!pattern?.test(value));
+
+  return (item: Book) => {
+    if (!queryTerm) return true;
+    if (item.deletedAt) return false;
+    return (
+      matches(formatTitle(item.title)) ||
+      matches(formatAuthors(item.author)) ||
+      matches(item.format) ||
+      matches(item.groupName) ||
+      matches(item.metadata?.description) ||
+      matches(getBookValuesText(item)) ||
+      matches(getCalibreColumnsText(item))
+    );
+  };
 };
 
 /**
