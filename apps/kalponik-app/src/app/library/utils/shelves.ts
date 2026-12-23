@@ -1,6 +1,7 @@
 import type { Book } from '@/types/book';
 import type { PublicBook } from '@/services/publicShelfClient';
 import { isOnlineOnly } from '@/utils/book';
+import { DEFAULT_BOOKSHELF_ID } from '@/services/bookshelves/definitions';
 
 // Kalponik: the library's three sections are Currently reading, My books
 // (on this device) and Available online (built-in shelves `recent`, `default` and `public`). This file
@@ -75,3 +76,9 @@ export const splitSearchResults = (books: Book[]) => ({
   mine: books.filter((b) => !isOnlineOnly(b)),
   publicBooks: books.filter(isOnlineOnly),
 });
+
+/** The section that takes the import tile: My books, where imports land, else the last one. */
+export const importSectionIndex = (sections: { definition: { id: string } }[]): number => {
+  const mine = sections.findIndex((s) => s.definition.id === DEFAULT_BOOKSHELF_ID);
+  return mine < 0 ? sections.length - 1 : mine;
+};

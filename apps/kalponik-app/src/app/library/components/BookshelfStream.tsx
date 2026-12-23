@@ -20,7 +20,8 @@ import {
 import { MdChevronLeft, MdChevronRight } from 'react-icons/md';
 import type { Book, BooksGroup } from '@/types/book';
 import type { BookshelfDefinition } from '@/types/bookshelf';
-import { bookshelfName, DEFAULT_BOOKSHELF_ID } from '@/services/bookshelves/definitions';
+import { bookshelfName } from '@/services/bookshelves/definitions';
+import { importSectionIndex } from '../utils/shelves';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useLibraryPagination } from '../hooks/useLibraryPagination';
 
@@ -81,11 +82,6 @@ export const bookshelfColumns = (width: number, auto: boolean, fixed: number) =>
             ? 4
             : 3
     : Math.max(1, Math.min(24, Math.floor(fixed || 3)));
-/** The section that takes the import tile: My books, where imports land, else the last one. */
-export const importSectionIndex = (sections: ShelfSection[]): number => {
-  const mine = sections.findIndex((s) => s.definition.id === DEFAULT_BOOKSHELF_ID);
-  return mine < 0 ? sections.length - 1 : mine;
-};
 export const buildBookshelfRows = (
   sections: ShelfSection[],
   columns: number,

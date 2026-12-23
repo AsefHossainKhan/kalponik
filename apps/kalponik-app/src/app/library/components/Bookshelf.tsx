@@ -46,7 +46,7 @@ import { getActiveBookshelfGroupBy } from '@/services/bookshelves/grouping';
 import { presentBookshelf } from '@/services/bookshelves/presentation';
 import type { BookshelfDefinition } from '@/types/bookshelf';
 import { resolveBookshelfLayout } from '@/services/bookshelves/definitions';
-import BookshelfStream, { importSectionIndex, type ShelfSection } from './BookshelfStream';
+import BookshelfStream, { type ShelfSection } from './BookshelfStream';
 import { eventDispatcher } from '@/utils/event';
 import { getLocalBookFilename } from '@/utils/book';
 import { MIMETYPES, EXTS } from '@/libs/document';
@@ -72,7 +72,7 @@ import LibrarySearchResults from './LibrarySearchResults';
 import PublicShelfAlert from './PublicShelfAlert';
 import { usePublicShelfStore } from '@/store/publicShelfStore';
 import { indexReflowBadges } from '@/services/reflow/bookVersions';
-import { applyFinishedFilter, splitSearchResults } from '../utils/shelves';
+import { applyFinishedFilter, importSectionIndex, splitSearchResults } from '../utils/shelves';
 import {
   DEFAULT_BOOKSHELF_ID,
   PUBLIC_BOOKSHELF_ID,
