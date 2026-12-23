@@ -192,7 +192,7 @@ describe('BookDetailModal purge-on-delete routing', () => {
   });
 });
 
-describe('BookDetailModal with an original and a reflowed version', () => {
+describe('BookDetailModal for a PDF and its reflowed book', () => {
   const PDF = 'a'.repeat(32);
   const pdf = { ...makeBook(), hash: PDF, format: 'PDF' } as Book;
   const epub = {
@@ -200,25 +200,22 @@ describe('BookDetailModal with an original and a reflowed version', () => {
     hash: 'b'.repeat(32),
     metadata: { ...makeBook().metadata!, reflowOf: PDF },
   } as Book;
-  const checked = () => screen.getAllByRole('radio').map((r) => r.getAttribute('aria-checked'));
 
   afterEach(() => useLibraryStore.getState().setLibrary([]));
 
-  it('switches between the two', async () => {
+  it('shows and deletes only the book it was opened for', () => {
     useLibraryStore.getState().setLibrary([pdf, epub]);
-    render(<BookDetailModal book={epub} isOpen onClose={vi.fn()} />);
-    expect(checked()).toEqual(['false', 'true']);
-    fireEvent.click(screen.getByText('Original'));
-    await waitFor(() => expect(checked()).toEqual(['true', 'false']));
-  });
-
-  it('hands the choice to the reader where one is open', async () => {
-    useLibraryStore.getState().setLibrary([pdf, epub]);
-    const onSelect = vi.fn();
-    render(<BookDetailModal book={epub} isOpen onClose={vi.fn()} onVersionSelect={onSelect} />);
-    fireEvent.click(screen.getByText('Original'));
-    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ hash: PDF }));
-    await waitFor(() => expect(checked()).toEqual(['false', 'true']));
+    const handleBookDelete = vi.fn();
+    const { container } = render(
+      <DropdownProvider>
+        <BookDetailModal book={pdf} isOpen onClose={vi.fn()} handleBookDelete={handleBookDelete} />
+      </DropdownProvider>,
+    );
+    expect(screen.queryByRole('radio')).toBeNull();
+    fireEvent.click(container.querySelector('button[aria-label="Delete Book Options"]')!);
+    fireEvent.click(screen.getByText('Remove from Cloud & Device'));
+    fireEvent.click(screen.getByText('confirm-keep-data'));
+    expect(handleBookDelete.mock.calls).toEqual([[pdf]]);
   });
 
   it('offers to convert a PDF without one, and no other book', async () => {

@@ -2,6 +2,7 @@ import { Book } from '@/types/book';
 import { AppService, BaseDir } from '@/types/system';
 import { useTransferStore, TransferItem, ReplicaTransferFile } from '@/store/transferStore';
 import { useSettingsStore } from '@/store/settingsStore';
+import { isAlreadyOnline } from '@/store/publicShelfStore';
 import {
   getActiveFileSyncBackends,
   isKalponikCloudStorageActive,
@@ -261,6 +262,8 @@ class TransferManager {
       return null;
     }
 
+    // An upload still running would put back what this removes.
+    this.cancelBookUpload(book.hash);
     const store = useTransferStore.getState();
 
     const existing = store.getTransferByBookHash(book.hash, 'delete');
@@ -366,6 +369,12 @@ class TransferManager {
     this.persistQueue();
     this.processQueue();
     return id;
+  }
+
+  /** Stops the book's upload, if one is queued or running. */
+  cancelBookUpload(bookHash: string): void {
+    const upload = useTransferStore.getState().getTransferByBookHash(bookHash, 'upload');
+    if (upload) this.cancelTransfer(upload.id);
   }
 
   cancelTransfer(transferId: string): void {
@@ -506,11 +515,14 @@ class TransferManager {
       progressThrottle.push(progress);
     };
 
+    let alreadyOnline = false;
     try {
       if (transfer.kind === 'replica') {
         await this.executeReplicaTransfer(transfer, progressHandler, abortController);
       } else {
-        await this.executeBookTransfer(transfer, progressHandler, abortController);
+        alreadyOnline =
+          (await this.executeBookTransfer(transfer, progressHandler, abortController)) ===
+          'alreadyOnline';
       }
       // A transfer that cannot stop mid-flight must not report success once cancelled.
       if (abortController.signal.aborted) return;
@@ -526,7 +538,11 @@ class TransferManager {
         eventDispatcher.dispatch('toast', {
           type: 'info',
           timeout: 2000,
-          message: messages.success[transfer.type],
+          message: alreadyOnline
+            ? _('Already in the online library, so nothing was uploaded: {{title}}', {
+                title: transfer.bookTitle,
+              })
+            : messages.success[transfer.type],
         });
       }
     } catch (error) {
@@ -542,9 +558,11 @@ class TransferManager {
       // Quota exhaustion is permanent for this account state; retrying
       // burns three backoff rounds per book for the same 403.
       const isQuotaError = errorMessage.includes('Insufficient storage quota');
+      const isTooLarge = errorMessage.includes('File too large');
 
       if (
         !isQuotaError &&
+        !isTooLarge &&
         currentTransfer &&
         currentTransfer.retryCount < currentTransfer.maxRetries
       ) {
@@ -574,6 +592,15 @@ class TransferManager {
             });
           } else if (isQuotaError) {
             this.recordQuotaFailure();
+          } else if (isTooLarge) {
+            eventDispatcher.dispatch('toast', {
+              type: 'info',
+              timeout: 5000,
+              message: _(
+                '"{{title}}" is too big for the cloud, so it stays on this device only. You can read it as usual.',
+                { title: transfer.bookTitle },
+              ),
+            });
           } else {
             const errorMessages = getTransferMessages(transfer, _).failure;
 
@@ -664,7 +691,7 @@ class TransferManager {
     transfer: TransferItem,
     progressHandler: (p: ProgressPayload) => void,
     abortController: AbortController,
-  ): Promise<void> {
+  ): Promise<'alreadyOnline' | void> {
     const _ = this._!;
     const library = this.getLibrary!();
     const book = library.find((b) => b.hash === transfer.bookHash);
@@ -683,7 +710,37 @@ class TransferManager {
     }
 
     if (transfer.type === 'upload') {
-      await this.appService!.uploadBook(book, progressHandler);
+      const { signal } = abortController;
+      const wasUploaded = !!book.uploadedAt;
+      // Kalponik: a book already in the online library isn't stored twice. It
+      // joins the shared copy, with its own place and notes as before.
+      if (!wasUploaded && book.shelf !== 'public') {
+        const online = await isAlreadyOnline(book.hash);
+        signal.throwIfAborted();
+        if (online) {
+          const now = Date.now();
+          Object.assign(book, { shelf: 'public', ownFile: true, uploadedAt: now, updatedAt: now });
+          await this.updateBook!(book);
+          return 'alreadyOnline';
+        }
+      }
+      try {
+        await this.appService!.uploadBook(book, progressHandler, signal);
+        signal.throwIfAborted();
+      } catch (error) {
+        // A cancelled first upload leaves nothing behind. An earlier good copy
+        // stays, and so does an upload started again since.
+        if (
+          signal.aborted &&
+          !wasUploaded &&
+          !useTransferStore.getState().getTransferByBookHash(book.hash, 'upload')
+        ) {
+          await this.appService!.deleteUploadedBookFiles(book).catch((cleanupError) =>
+            console.warn('Failed to clean up a cancelled upload:', cleanupError),
+          );
+        }
+        throw error;
+      }
       book.uploadedAt = Date.now();
       await this.updateBook!(book);
     } else if (transfer.type === 'download') {

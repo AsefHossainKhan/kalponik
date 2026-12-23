@@ -218,6 +218,7 @@
     "allow-start-server",
     "allow-download-file",
     "allow-upload-file",
+    "allow-cancel-upload",
     "allow-get-environment-variable",
     "allow-get-executable-dir",
     "allow-reveal-item-in-dir",

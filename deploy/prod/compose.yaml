@@ -44,6 +44,8 @@ services:
       OBJECT_STORAGE_TYPE: s3
       SELF_HOSTED: "true"
       STORAGE_FIXED_QUOTA: ${STORAGE_FIXED_QUOTA:-107374182400}
+      # Larger books stay on the reader's own device.
+      KALPONIK_UPLOAD_MAX_MB: ${KALPONIK_UPLOAD_MAX_MB:-300}
       # Invite-only sign-up: the root admin(s), who can always open /admin
       # (comma-separated emails or user ids). More admins are added in the app.
       KALPONIK_ADMINS: ${KALPONIK_ADMINS:?set KALPONIK_ADMINS in .env}

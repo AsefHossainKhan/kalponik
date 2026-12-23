@@ -13,6 +13,7 @@ vi.mock('@/services/sync/file/runLibrarySync', () => ({
 // The transferManager module is a singleton, so we need to mock its
 // dependencies before importing it.
 
+vi.mock('@/store/publicShelfStore', () => ({ isAlreadyOnline: async () => false }));
 vi.mock('@/utils/event', () => ({
   eventDispatcher: {
     dispatch: vi.fn(),

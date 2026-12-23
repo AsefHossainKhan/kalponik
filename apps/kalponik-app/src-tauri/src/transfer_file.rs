@@ -14,13 +14,19 @@ use tokio::{
     fs::File,
     io::{AsyncWriteExt, BufWriter},
 };
-use tokio_util::codec::{BytesCodec, FramedRead};
+use tokio_util::{
+    codec::{BytesCodec, FramedRead},
+    sync::CancellationToken,
+};
 
 use read_progress_stream::ReadProgressStream;
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::HashMap,
+    sync::{Arc, LazyLock, Mutex},
+};
 
 type Result<T> = std::result::Result<T, Error>;
 
@@ -84,6 +90,8 @@ pub enum Error {
     ContentLength(String),
     #[error("request failed with status code {0}: {1}")]
     HttpErrorCode(u16, String),
+    #[error("upload cancelled")]
+    Cancelled,
     #[error("permission denied: path not in filesystem scope: {0}")]
     Forbidden(String),
 }
@@ -471,6 +479,7 @@ pub async fn download_file<R: tauri::Runtime>(
 #[command]
 pub async fn upload_file<R: tauri::Runtime>(
     app: AppHandle<R>,
+    id: u32,
     url: &str,
     file_path: &str,
     method: &str,
@@ -498,14 +507,53 @@ pub async fn upload_file<R: tauri::Runtime>(
         request = request.header(&key, value);
     }
 
-    let response = request.send().await?;
-    if response.status().is_success() {
-        response.text().await.map_err(Into::into)
-    } else {
-        Err(Error::HttpErrorCode(
-            response.status().as_u16(),
-            response.text().await.unwrap_or_default(),
-        ))
+    let running = RunningUpload::start(id);
+    let send = async {
+        let response = request.send().await?;
+        if response.status().is_success() {
+            response.text().await.map_err(Into::into)
+        } else {
+            Err(Error::HttpErrorCode(
+                response.status().as_u16(),
+                response.text().await.unwrap_or_default(),
+            ))
+        }
+    };
+    // Dropping the request closes its connection, so no more bytes go out.
+    running
+        .token
+        .run_until_cancelled(send)
+        .await
+        .unwrap_or(Err(Error::Cancelled))
+}
+
+/// The uploads in flight, by the id the caller gave them.
+static UPLOADS: LazyLock<Mutex<HashMap<u32, CancellationToken>>> = LazyLock::new(Mutex::default);
+
+struct RunningUpload {
+    id: u32,
+    token: CancellationToken,
+}
+
+impl RunningUpload {
+    fn start(id: u32) -> Self {
+        let token = CancellationToken::new();
+        UPLOADS.lock().unwrap().insert(id, token.clone());
+        Self { id, token }
+    }
+}
+
+impl Drop for RunningUpload {
+    fn drop(&mut self) {
+        UPLOADS.lock().unwrap().remove(&self.id);
+    }
+}
+
+/// Stops the upload with this id; one that already ended is left alone.
+#[command]
+pub fn cancel_upload(id: u32) {
+    if let Some(token) = UPLOADS.lock().unwrap().get(&id) {
+        token.cancel();
     }
 }
 

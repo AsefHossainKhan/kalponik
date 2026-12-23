@@ -51,10 +51,12 @@ export const uploadFile = async (
   bookHash?: string,
   temp = false,
   media?: string,
+  signal?: AbortSignal,
 ) => {
   try {
     const response = await fetchWithAuth(API_ENDPOINTS.upload, {
       method: 'POST',
+      signal,
       headers: {
         'Content-Type': 'application/json',
       },
@@ -70,9 +72,9 @@ export const uploadFile = async (
     const { uploadUrl, downloadUrl }: { uploadUrl: string; downloadUrl?: string } =
       await response.json();
     if (isWebAppPlatform()) {
-      await webUpload(file, uploadUrl, onProgress);
+      await webUpload(file, uploadUrl, onProgress, signal);
     } else {
-      await tauriUpload(uploadUrl, fileFullPath, 'PUT', onProgress);
+      await tauriUpload(uploadUrl, fileFullPath, 'PUT', onProgress, undefined, signal);
     }
     return temp || media ? downloadUrl : undefined;
   } catch (error) {
@@ -225,17 +227,27 @@ export const downloadFile = async ({
   }
 };
 
-export const deleteFile = async (filePath: string) => {
-  try {
-    const userId = await getUserID();
-    if (!userId) {
-      throw new Error('Not authenticated');
-    }
+/** Removes a cloud file, or throws. One that is already gone counts as removed. */
+export const deleteFileStrict = async (filePath: string) => {
+  const userId = await getUserID();
+  if (!userId) {
+    throw new Error('Not authenticated');
+  }
 
-    const fileKey = `${userId}/${filePath}`;
+  const fileKey = `${userId}/${filePath}`;
+  try {
     await fetchWithAuth(`${API_ENDPOINTS.delete}?fileKey=${encodeURIComponent(fileKey)}`, {
       method: 'DELETE',
     });
+  } catch (error) {
+    if (error instanceof Error && error.message === 'File not found') return;
+    throw error;
+  }
+};
+
+export const deleteFile = async (filePath: string) => {
+  try {
+    await deleteFileStrict(filePath);
   } catch (error) {
     // Best-effort cloud cleanup: removing the remote copy is non-critical and
     // callers dispatch this without awaiting, so throwing here surfaces as an

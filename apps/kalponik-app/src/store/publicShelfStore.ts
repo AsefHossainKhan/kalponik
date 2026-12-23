@@ -2,9 +2,8 @@ import { create } from 'zustand';
 import type { Book } from '@/types/book';
 import type { EnvConfigType } from '@/services/environment';
 import { useLibraryStore } from '@/store/libraryStore';
+import { hasOwnFile } from '@/app/library/utils/shelves';
 import { getLibraryAccount } from '@/services/libraryAccount';
-import { getBookVersionGroup } from '@/services/reflow/bookVersions';
-import { publicBookStub } from '@/app/library/utils/shelves';
 import {
   fetchPublicShelf,
   sharePublicBook,
@@ -13,7 +12,7 @@ import {
 } from '@/services/publicShelfClient';
 
 // Kalponik: the public shelf as this account last saw it. The list is kept
-// per account in localStorage so the Public books section still shows (and
+// per account in localStorage so the Available online section still shows (and
 // books already downloaded still open) offline.
 
 const cacheKey = (account: string) => `kalponik.publicShelf.${account}`;
@@ -120,9 +119,7 @@ export const usePublicShelfStore = create<PublicShelfState>((set, get) => ({
 /**
  * A public book from the shelf joins your library the first time you open or
  * download it: a normal library entry (marked public) whose progress, status
- * and notes are yours, pushed with your next sync. If its other version (a PDF
- * and its reflowed EPUB) is on the shelf too, that joins along with it, so the
- * reader can switch between them. Returns the library entry.
+ * and notes are yours, pushed with your next sync. Returns the library entry.
  */
 export const addPublicBookToLibrary = async (
   envConfig: EnvConfigType,
@@ -132,20 +129,48 @@ export const addPublicBookToLibrary = async (
   if (book.shelf !== 'public') return book;
   const existing = useLibraryStore.getState().getBookByHash(book.hash);
   if (existing && !existing.deletedAt) return existing;
-  const stubs = usePublicShelfStore.getState().books.map(publicBookStub);
-  const [, other] = getBookVersionGroup(stubs, book);
-  const joining = [book, other].flatMap((stub) => {
-    const row = stub && useLibraryStore.getState().getBookByHash(stub.hash);
-    if (!stub || (row && !row.deletedAt)) return [];
-    return {
-      ...row,
-      ...stub,
-      coverImageUrl: stub.coverImageUrl ?? row?.coverImageUrl,
-      deletedAt: null,
-      createdAt: now,
-      updatedAt: now,
-    };
-  });
-  await useLibraryStore.getState().updateBooks(envConfig, joining);
-  return joining[0]!;
+  const joining: Book = {
+    ...existing,
+    ...book,
+    coverImageUrl: book.coverImageUrl ?? existing?.coverImageUrl,
+    deletedAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await useLibraryStore.getState().updateBooks(envConfig, [joining]);
+  return joining;
+};
+
+/**
+ * Whether the online library already holds this exact file, as of now where the
+ * server can be reached, and as last seen where it can't.
+ */
+export const isAlreadyOnline = async (hash: string): Promise<boolean> => {
+  await usePublicShelfStore
+    .getState()
+    .refresh()
+    .catch(() => {});
+  return usePublicShelfStore.getState().isPublic(hash);
+};
+
+/**
+ * Makes books private again whose shared copy is gone but whose file the reader
+ * added here, so that they can be uploaded like any other.
+ */
+export const reclaimOwnBooks = async (envConfig: EnvConfigType, now = Date.now()) => {
+  const { loaded, isPublic } = usePublicShelfStore.getState();
+  if (!loaded) return;
+  const { library, updateBooks } = useLibraryStore.getState();
+  const reclaimed = library
+    .filter((b) => !b.deletedAt && b.shelf === 'public' && hasOwnFile(b) && !isPublic(b.hash))
+    .map(
+      (b): Book => ({
+        ...b,
+        shelf: null,
+        ownFile: undefined,
+        uploadedAt: null,
+        updatedAt: now,
+      }),
+    );
+  if (reclaimed.length > 0) await updateBooks(envConfig, reclaimed);
 };

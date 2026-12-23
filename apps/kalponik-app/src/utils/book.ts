@@ -27,7 +27,7 @@ export const getBookDocPageCount = (bookDoc: BookDoc, format: BookFormat): numbe
   return Math.ceil(size / 1500) || undefined;
 };
 
-export { getBookPageCount } from '@/services/bookshelves/fields';
+export { getBookPageCount, isOnlineOnly } from '@/services/bookshelves/fields';
 
 export const getDir = (book: Book) => {
   return `${book.hash}`;

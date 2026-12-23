@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
 import Alert from './Alert';
 
-const ToggleRow: React.FC<{
+export const ToggleRow: React.FC<{
   label: string;
   description: string;
   checked: boolean;

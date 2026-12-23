@@ -4,10 +4,12 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 const listFilesMock = vi.fn();
 const purgeFilesMock = vi.fn();
 const deleteCloudFileMock = vi.fn();
+const deleteCloudFileStrictMock = vi.fn();
 vi.mock('@/libs/storage', () => ({
   listAllFiles: async (...a: unknown[]) => (await listFilesMock(...a)).files,
   purgeFiles: (...a: unknown[]) => purgeFilesMock(...a),
   deleteFile: (...a: unknown[]) => deleteCloudFileMock(...a),
+  deleteFileStrict: (...a: unknown[]) => deleteCloudFileStrictMock(...a),
   downloadFile: vi.fn(),
   uploadFile: vi.fn(),
   uploadReplicaFile: vi.fn(),
@@ -27,6 +29,7 @@ beforeEach(() => {
   listFilesMock.mockReset();
   purgeFilesMock.mockReset().mockResolvedValue({});
   deleteCloudFileMock.mockReset();
+  deleteCloudFileStrictMock.mockReset();
 });
 
 describe('deleteBook from Kalponik Cloud', () => {
@@ -48,7 +51,8 @@ describe('deleteBook from Kalponik Cloud', () => {
       ),
     );
     expect(listFilesMock).toHaveBeenCalledWith({ bookHash: 'h', search: '/h/' });
-    expect(deleteCloudFileMock).toHaveBeenCalledTimes(2);
+    expect(deleteCloudFileStrictMock).toHaveBeenCalledTimes(1);
+    expect(deleteCloudFileMock).toHaveBeenCalledTimes(1);
     expect(book.uploadedAt).toBeNull();
   });
 

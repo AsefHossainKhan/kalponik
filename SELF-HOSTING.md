@@ -200,6 +200,7 @@ Then fill in `.env`. Every key:
 | `GARAGE_META_DIR` | Host folder for Garage's small metadata database, default `./data/garage-meta`. |
 | `GARAGE_CAPACITY` | How much space Garage may use on that disk, e.g. `100G`. |
 | `STORAGE_FIXED_QUOTA` | Per-user storage quota shown in the app, in bytes (default 100 GiB). |
+| `KALPONIK_UPLOAD_MAX_MB` | Optional, the largest file anyone can upload, in MB (default `300`). A bigger book can still be read on the device it was added on. |
 | `KALPONIK_KEEPALIVE` | Optional, default on. `off` stops the Supabase keep-awake ping ([§10](#10-running-it)). |
 | `KALPONIK_KEEPALIVE_INTERVAL_HOURS` | Optional, hours between keep-awake pings, default `24` (1 to 576). |
 | `KALPONIK_WEB_PORT` | Host port for the web app, bound to `127.0.0.1` only (default `47811`). Used by `check.sh` and host-mode proxies. |

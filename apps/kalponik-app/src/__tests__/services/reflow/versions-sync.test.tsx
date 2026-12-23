@@ -35,9 +35,7 @@ const { useBooksSync } = await import('@/app/library/hooks/useBooksSync');
 const { useLibraryStore } = await import('@/store/libraryStore');
 const { transformBookFromDB, transformBookToDB } = await import('@/utils/transform');
 const { stripDeviceLocalFields } = await import('@/services/sync/file/wire');
-const { collapseBookVersions, findBookVersions, reflowIdentifier } = await import(
-  '@/services/reflow/bookVersions'
-);
+const { findBookVersions, reflowIdentifier } = await import('@/services/reflow/bookVersions');
 
 const PDF = 'a'.repeat(32);
 const EPUB = 'b'.repeat(32);
@@ -86,16 +84,6 @@ describe('syncing a book with two versions', () => {
       original: { hash: PDF },
       reflowed: { hash: EPUB },
     });
-  });
-
-  it("keeps this device's last-open version when a peer reads the other one", async () => {
-    useLibraryStore.getState().setLibrary([{ ...pdf, versionOpenedAt: 8000 }, epub]);
-    syncState.syncedBooks = [overTheWire({ ...epub, updatedAt: 9000 })];
-    renderHook(() => useBooksSync());
-    await waitFor(() =>
-      expect(useLibraryStore.getState().getBookByHash(EPUB)?.updatedAt).toBe(9000),
-    );
-    expect(collapseBookVersions(useLibraryStore.getState().library)[0]!.hash).toBe(PDF);
   });
 
   it('never publishes which version was open here', () => {

@@ -239,7 +239,8 @@ mod tests {
             parsed.info.title.as_deref(),
             Some(b"PDF Metadata".as_slice())
         );
-        assert_eq!(parsed.info.author.as_deref(), Some(b"Kalponik".as_slice()));
+        // The author stored inside the fixture file itself.
+        assert_eq!(parsed.info.author.as_deref(), Some(b"Readest".as_slice()));
         assert!(parsed.xmp.as_deref().is_some_and(|xmp| xmp
             .windows(b"Metadata Series".len())
             .any(|w| w == b"Metadata Series")));

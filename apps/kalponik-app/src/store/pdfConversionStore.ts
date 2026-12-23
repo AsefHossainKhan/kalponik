@@ -2,12 +2,8 @@ import { create } from 'zustand';
 import type { Book } from '@/types/book';
 
 export type PdfConversionStatus =
-  | 'confirm'
-  | 'downloading'
-  | 'converting'
-  | 'saving'
-  | 'done'
-  | 'error';
+  /** A PDF was just added: asks whether to convert it. */
+  'offer' | 'confirm' | 'downloading' | 'converting' | 'saving' | 'done' | 'error';
 
 /** Why a conversion ended without a book. */
 export type PdfConversionFailure =

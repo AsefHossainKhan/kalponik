@@ -1,7 +1,6 @@
 import type { Book } from '@/types/book';
 import type { AppService } from '@/types/system';
 import type { TranslationFunc } from '@/hooks/useTranslation';
-import { collapseBookVersions } from '@/services/reflow/bookVersions';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { getCoverFilename } from '@/utils/book';
@@ -92,7 +91,7 @@ const refreshReadingWidgetImpl = async (
   }
   if (instances.length === 0) return;
 
-  const library = collapseBookVersions(useLibraryStore.getState().library);
+  const { library } = useLibraryStore.getState();
   const { settings } = useSettingsStore.getState();
   const isEink = !!settings.globalViewSettings?.isEink;
   const book = selectRecentShelfBooks(library, 1)[0];

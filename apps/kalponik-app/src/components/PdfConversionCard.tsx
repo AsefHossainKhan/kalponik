@@ -79,9 +79,30 @@ const PdfConversionCard: React.FC = () => {
         start(book);
       }
     };
+    // Several PDFs at once get one note rather than a question each.
+    const handleOffer = (event: CustomEvent) => {
+      const { books } = event.detail as { books: Book[] };
+      const { library } = useLibraryStore.getState();
+      const [book, ...rest] = books.filter((b) => !findBookVersions(library, b));
+      if (!book || usePdfConversionStore.getState().job) return;
+      if (rest.length > 0) {
+        eventDispatcher.dispatch('toast', {
+          type: 'info',
+          timeout: 5000,
+          message: _('To make a PDF’s text fit your screen, open its details and convert it.'),
+        });
+        return;
+      }
+      const idle = { page: 0, total: 0, fraction: 0, hidden: false };
+      usePdfConversionStore.getState().setJob({ book, status: 'offer', ...idle });
+    };
     eventDispatcher.on('convert-pdf', handleConvert);
-    return () => eventDispatcher.off('convert-pdf', handleConvert);
-  }, [start]);
+    eventDispatcher.on('offer-pdf-conversion', handleOffer);
+    return () => {
+      eventDispatcher.off('convert-pdf', handleConvert);
+      eventDispatcher.off('offer-pdf-conversion', handleOffer);
+    };
+  }, [start, _]);
 
   useEffect(() => {
     void takeInterruptedConversion().then((book) => {
@@ -109,14 +130,20 @@ const PdfConversionCard: React.FC = () => {
   const dir = getDirFromUILanguage() === 'rtl' ? 'rtl' : undefined;
   const bottom = { paddingBottom: `${(safeAreaInsets?.bottom || 0) + 16}px` };
 
-  if (job.status === 'confirm') {
+  if (job.status === 'confirm' || job.status === 'offer') {
+    const isOffer = job.status === 'offer';
     return (
       <div dir={dir} className='fixed inset-x-0 bottom-0 z-50 flex justify-center' style={bottom}>
         <Alert
-          title={_('Convert Again')}
-          message={_(
-            'This replaces the reflowed version. Your place and highlights in it may shift.',
-          )}
+          title={isOffer ? _('Convert to reflowable text?') : _('Convert Again')}
+          message={
+            isOffer
+              ? _(
+                  '“{{title}}” is a PDF with fixed pages. Converting adds a second book whose text fits your screen, with its own place and notes. The PDF stays. You can also do this later from the book’s details.',
+                  { title },
+                )
+              : _('This replaces the reflowed book. Your place and highlights in it may shift.')
+          }
           confirmLabel={_('Convert')}
           confirmButtonClassName='btn-contrast'
           onCancel={close}
@@ -161,7 +188,7 @@ const PdfConversionCard: React.FC = () => {
       case 'saving':
         return _('Saving…');
       case 'done':
-        return _('The reflowed version is ready. The original PDF is kept.');
+        return _('The reflowed book is ready. It is in your library next to the original PDF.');
       case 'error':
         return failureMessage(job);
       default:
@@ -201,7 +228,9 @@ const PdfConversionCard: React.FC = () => {
           )}
           {running && (
             <p className='text-base-content/70 text-xs'>
-              {_('The original PDF is kept. Both versions use storage.')}
+              {_(
+                'The original PDF is kept. The reflowed book is added to your library as a separate book.',
+              )}
             </p>
           )}
         </div>

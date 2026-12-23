@@ -90,6 +90,29 @@ describe('PdfConversionCard', () => {
     expect(mocks.start).toHaveBeenCalledWith(pdf, expect.anything());
   });
 
+  const offer = (books: Book[]) =>
+    act(async () => {
+      await eventDispatcher.dispatch('offer-pdf-conversion', { books });
+    });
+
+  it('offers to convert a PDF that was just added, and starts only on a yes', async () => {
+    render(<PdfConversionCard />);
+    await offer([pdf]);
+    expect(screen.getByText('Convert to reflowable text?')).toBeTruthy();
+    expect(mocks.start).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Convert'));
+    expect(mocks.start).toHaveBeenCalledWith(pdf, expect.anything());
+  });
+
+  it('asks nothing when several PDFs are added, or one already converted', async () => {
+    render(<PdfConversionCard />);
+    await offer([pdf, { ...pdf, hash: 'c'.repeat(32) }]);
+    expect(usePdfConversionStore.getState().job).toBeNull();
+    useLibraryStore.getState().setLibrary([pdf, epub]);
+    await offer([pdf]);
+    expect(usePdfConversionStore.getState().job).toBeNull();
+  });
+
   it('asks before it replaces a reflowed version', async () => {
     useLibraryStore.getState().setLibrary([pdf, epub]);
     render(<PdfConversionCard />);
@@ -145,7 +168,7 @@ describe('PdfConversionCard', () => {
     expect(screen.queryByText(/couldn’t be read/)).toBeNull();
     show({ status: 'done', resultHash: EPUB, lettersLost: true });
     expect(screen.getByText(/Some letters in this PDF couldn’t be read/)).toBeTruthy();
-    expect(screen.getByText(/reflowed version is ready/)).toBeTruthy();
+    expect(screen.getByText(/reflowed book is ready/)).toBeTruthy();
   });
 
   it('opens the result in the reader that has the book open, else in a new one', () => {

@@ -75,7 +75,7 @@ export const useOpenBook = ({ setLoading, handleBookDownload }: UseOpenBookOptio
             ),
             type: 'info',
           });
-          eventDispatcher.dispatch('delete-books', { ids: [book.hash], versionOnly: true });
+          eventDispatcher.dispatch('delete-books', { ids: [book.hash] });
           return;
         }
       }

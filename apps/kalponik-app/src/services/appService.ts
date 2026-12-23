@@ -541,8 +541,12 @@ export abstract class BaseAppService implements AppService {
     return CloudSvc.deleteReplicaBundleFromCloud(kind, replicaId, filenames);
   }
 
-  async uploadBook(book: Book, onProgress?: ProgressHandler): Promise<void> {
-    return CloudSvc.uploadBook(this.fs, this.resolveFilePath.bind(this), book, onProgress);
+  async uploadBook(book: Book, onProgress?: ProgressHandler, signal?: AbortSignal): Promise<void> {
+    return CloudSvc.uploadBook(this.fs, this.resolveFilePath.bind(this), book, onProgress, signal);
+  }
+
+  async deleteUploadedBookFiles(book: Book): Promise<void> {
+    return CloudSvc.deleteUploadedBookFiles(book);
   }
 
   async uploadBookCover(book: Book, onProgress?: ProgressHandler): Promise<void> {

@@ -24,6 +24,7 @@ import { formatAuthors, formatDescription, formatSeries } from '@/utils/book';
 import { splitDuration } from '@/utils/time';
 import { INDETERMINATE_PROGRESS } from '@/utils/transfer';
 import { getBookTags } from '../utils/libraryUtils';
+import type { ReflowBadge } from '@/services/reflow/bookVersions';
 import ReadingProgress from './ReadingProgress';
 import BookCover from '@/components/BookCover';
 
@@ -43,6 +44,8 @@ interface BookItemProps {
   seriesIndex?: number;
   /** Shown under the title when the shelf shows page counts. */
   pageCount?: number;
+  /** Tells a PDF and the reflowed book made from it apart; they share a title and cover. */
+  reflowBadge?: ReflowBadge;
 }
 
 const BookItem: React.FC<BookItemProps> = ({
@@ -59,6 +62,7 @@ const BookItem: React.FC<BookItemProps> = ({
   showTimeRemaining,
   seriesIndex,
   pageCount,
+  reflowBadge,
 }) => {
   const _ = useTranslation();
   const router = useRouter();
@@ -181,6 +185,11 @@ const BookItem: React.FC<BookItemProps> = ({
         {seriesIndex !== undefined && (
           <span className='eink-bordered bg-base-100/90 text-base-content absolute end-1 top-1 rounded-sm px-1 text-[10px] font-semibold leading-4 shadow-sm'>
             #{seriesIndex}
+          </span>
+        )}
+        {reflowBadge && (
+          <span className='eink-bordered bg-base-100/90 text-base-content absolute start-1 top-1 rounded-sm px-1 text-[10px] font-semibold leading-4 shadow-sm'>
+            {reflowBadge === 'pdf' ? 'PDF' : _('Reflowed')}
           </span>
         )}
         {bookSelected && (

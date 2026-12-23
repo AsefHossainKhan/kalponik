@@ -1,8 +1,9 @@
 import type { Book } from '@/types/book';
 import type { PublicBook } from '@/services/publicShelfClient';
+import { isOnlineOnly } from '@/utils/book';
 
-// Kalponik: the library's three sections are Currently reading, My books and
-// Public books (built-in shelves `recent`, `default` and `public`). This file
+// Kalponik: the library's three sections are Currently reading, My books
+// (on this device) and Available online (built-in shelves `recent`, `default` and `public`). This file
 // holds the rules that feed them, kept free of React so they can be tested.
 
 /** The filter chips under the library header. */
@@ -18,7 +19,7 @@ export const applyFinishedFilter = (books: Book[], filter: FinishedFilter | unde
   return books;
 };
 
-/** A public book not yet in your library: shown on the Public books shelf. */
+/** A public book not yet in your library: shown under Available online. */
 export const publicBookStub = (book: PublicBook): Book => {
   const sharedAt = Date.parse(book.sharedAt) || 0;
   return {
@@ -37,12 +38,16 @@ export const publicBookStub = (book: PublicBook): Book => {
   };
 };
 
+/** A public book whose file this device had before it met the shared copy. */
+export const hasOwnFile = (book: Book) => !!book.ownFile && !!book.downloadedAt;
+
 /**
  * The books the library page shows: your library, with public books you
  * haven't opened yet added from the public list. A public book in your
  * library that is no longer on the shelf (taken off) is hidden; your progress
  * and notes stay, and it comes back if someone shares it again. Until the
- * list has loaded once (never online), nothing is hidden.
+ * list has loaded once (never online), nothing is hidden. A book whose file you
+ * added yourself is never hidden: you don't need the shared copy to read it.
  */
 export const mergePublicShelf = (
   library: Book[],
@@ -54,7 +59,9 @@ export const mergePublicShelf = (
   const books: Book[] = [];
   for (const book of library) {
     if (!book.deletedAt) inLibrary.add(book.hash);
-    if (book.shelf === 'public' && publicLoaded && !onShelf.has(book.hash)) continue;
+    if (book.shelf === 'public' && publicLoaded && !onShelf.has(book.hash) && !hasOwnFile(book)) {
+      continue;
+    }
     books.push(book);
   }
   for (const book of publicBooks) {
@@ -63,8 +70,8 @@ export const mergePublicShelf = (
   return books;
 };
 
-/** Search keeps the sections: your own matches first, then public ones. */
+/** Search keeps the sections: matches on this device first, then online ones. */
 export const splitSearchResults = (books: Book[]) => ({
-  mine: books.filter((b) => b.shelf !== 'public'),
-  publicBooks: books.filter((b) => b.shelf === 'public'),
+  mine: books.filter((b) => !isOnlineOnly(b)),
+  publicBooks: books.filter(isOnlineOnly),
 });

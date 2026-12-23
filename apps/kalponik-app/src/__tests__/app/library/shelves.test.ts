@@ -73,6 +73,11 @@ describe('public books in the library', () => {
     expect(mergePublicShelf([started], [], false)).toEqual([started]);
   });
 
+  test('a book whose file you added yourself stays when the shared copy goes', () => {
+    const own = book('own', { shelf: 'public', ownFile: true, downloadedAt: 5 });
+    expect(mergePublicShelf([own], [], true)).toEqual([own]);
+  });
+
   test('a deleted library entry does not hide the public one', () => {
     const merged = mergePublicShelf(
       [book('p1', { deletedAt: 5, shelf: 'public' })],
@@ -88,9 +93,15 @@ describe('public books in the library', () => {
 });
 
 describe('search keeps the sections', () => {
-  test('your own matches, then public ones', () => {
-    const split = splitSearchResults([book('a'), book('b', { shelf: 'public' })]);
-    expect(split.mine.map((b) => b.hash)).toEqual(['a']);
-    expect(split.publicBooks.map((b) => b.hash)).toEqual(['b']);
+  test('books on this device, then the ones to download', () => {
+    const split = splitSearchResults([
+      book('a'),
+      book('b', { shelf: 'public' }),
+      book('c', { uploadedAt: 1 }),
+      book('d', { shelf: 'public', downloadedAt: 1 }),
+      book('e', { uploadedAt: 1, downloadedAt: 1 }),
+    ]);
+    expect(split.mine.map((b) => b.hash)).toEqual(['a', 'd', 'e']);
+    expect(split.publicBooks.map((b) => b.hash)).toEqual(['b', 'c']);
   });
 });

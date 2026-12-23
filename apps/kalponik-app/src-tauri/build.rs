@@ -36,6 +36,7 @@ fn main() {
             "start_server",
             "download_file",
             "upload_file",
+            "cancel_upload",
             "get_environment_variable",
             "get_executable_dir",
             "reveal_item_in_dir",

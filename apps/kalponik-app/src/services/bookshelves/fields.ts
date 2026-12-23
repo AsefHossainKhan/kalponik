@@ -2,11 +2,21 @@ import type { Book } from '@/types/book';
 import type { BookshelfFieldKind, BookshelfOperator } from '@/types/bookshelf';
 import { stubTranslation as _ } from '@/utils/misc';
 
-// Defined here, not in utils/book.ts (which re-exports it): the replica sync
+// Defined here, not in utils/book.ts (which re-exports them): the replica sync
 // API route reaches this module, and utils/book.ts loads the document parsers
 // and language detection on every cold Worker start.
 export const getBookPageCount = (book: Book): number | undefined =>
   book.progress?.[1] || book.pageCount || undefined;
+
+/**
+ * Kalponik: a book that is in the cloud, the reader's own or one shared with
+ * everyone, and not on this device: something to download, not yet to read.
+ */
+export const isOnlineOnly = (book: Book): boolean =>
+  !book.downloadedAt &&
+  !book.absDownloadedAt &&
+  !book.filePath &&
+  (book.shelf === 'public' || !!book.uploadedAt);
 
 type FieldValue = string | number | boolean | string[] | undefined;
 export interface BookshelfField {
@@ -149,11 +159,12 @@ export const BOOKSHELF_FIELDS: BookshelfField[] = [
     read: (b) => AUDIO_FORMATS.includes(b.format) && !absMediaType(b),
   },
   {
-    // Kalponik: a book on the public shelf (shared copy, your own progress).
+    // Kalponik: in the cloud and not on this device. The id dates from when the
+    // shelf held public books only; saved shelves use it.
     id: 'publicShelf',
-    label: _('Public book'),
+    label: _('Available online'),
     kind: 'boolean',
-    read: (b) => b.shelf === 'public',
+    read: isOnlineOnly,
   },
   {
     id: 'mediaType',

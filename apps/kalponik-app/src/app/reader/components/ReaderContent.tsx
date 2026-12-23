@@ -43,7 +43,7 @@ import {
 } from '../hooks/useNotebookDocumentCoordinator';
 import { writeTextToClipboard } from '@/utils/clipboard';
 
-import { getBookVersionGroup } from '@/services/reflow/bookVersions';
+import { findBookVersions } from '@/services/reflow/bookVersions';
 import { useBookTransferActions } from '@/app/library/hooks/useBookTransferActions';
 import { useMakeBookAvailable } from '@/hooks/useMakeBookAvailable';
 import useBooksManager from '../hooks/useBooksManager';
@@ -455,8 +455,8 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
     });
   };
 
-  // Kalponik: shows the other version of an open book (a PDF or its reflowed
-  // EPUB) in the same pane. Each keeps its own place, so the one being left is
+  // Kalponik: jumps from a PDF to the reflowed book made from it, or back, in
+  // the same pane. Each keeps its own place, so the one being left is
   // saved and closed like any book.
   const { handleBookDownload } = useBookTransferActions(
     envConfig,
@@ -474,7 +474,8 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
     const { library, getBookByHash } = useLibraryStore.getState();
     const target = getBookByHash(hash);
     if (!target) return;
-    const other = getBookVersionGroup(library, target)[1]?.hash;
+    const versions = findBookVersions(library, target);
+    const other = Object.values(versions ?? {}).find((book) => book.hash !== hash)?.hash;
     const bookKey =
       bookKeys.find((key) => other && key.startsWith(other)) ?? sideBarBookKey ?? bookKeys[0]!;
     if (!(await makeBookAvailable(target))) return;
@@ -546,9 +547,6 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
           onClose={() => setShowDetailsBook(null)}
           handleBookMetadataUpdate={(book, metadata, tags) =>
             saveBookMetadataEdit(envConfig, book, metadata, tags, !!user)
-          }
-          onVersionSelect={({ hash }) =>
-            eventDispatcher.dispatchSync('switch-book-version', { hash })
           }
         />
       )}

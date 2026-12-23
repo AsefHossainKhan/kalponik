@@ -177,10 +177,13 @@ export interface Book {
   // Kalponik: 'public' when this is a public-shelf book. Its file is the shared
   // copy (never uploaded from here); progress, status and notes are this
   // account's own. Absent for private books.
-  shelf?: 'public';
-  // Kalponik: when this version of a book with two (a PDF and its reflowed
-  // EPUB, services/reflow/bookVersions.ts) was last open here. Device-local:
-  // a phone may stay on the reflowed text while a computer keeps the PDF.
+  // null says so to the server, which takes an absent one as "not known here".
+  shelf?: 'public' | null;
+  // Kalponik: this public book's file was added here by the reader, so it stays
+  // theirs should the shared copy be taken down. Device-local.
+  ownFile?: boolean;
+  // Kalponik: written by 0.12.30 only, when a PDF and its reflowed EPUB were
+  // shown as one book. Unused; kept so that it is still stripped from the sync.
   versionOpenedAt?: number;
   duration?: number; // total audio length in seconds (ABS audiobooks)
   // Marks this ABS stub as a podcast show or ebook rather than an audiobook.

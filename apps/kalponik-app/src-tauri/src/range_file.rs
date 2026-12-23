@@ -244,24 +244,32 @@ mod tests {
 
     #[test]
     fn safe_path_accepts_absolute_traversal_free() {
-        assert!(is_safe_path(Path::new(
-            "/data/user/0/com.kalponik.reader/Kalponik/Books/a.epub"
-        )));
-        assert!(is_safe_path(Path::new("/书/堂吉诃德.mobi")));
+        // A path is only absolute on Windows with a drive in front.
+        let root = if cfg!(windows) { "C:" } else { "" };
+        for path in [
+            "/data/user/0/com.kalponik.reader/Kalponik/Books/a.epub",
+            "/书/堂吉诃德.mobi",
+        ] {
+            assert!(is_safe_path(Path::new(&format!("{root}{path}"))));
+        }
     }
 
     #[test]
     fn safe_path_rejects_parent_dir_traversal() {
-        assert!(!is_safe_path(Path::new(
-            "/data/user/0/com.kalponik.reader/Kalponik/../../../../etc/passwd"
-        )));
-        assert!(!is_safe_path(Path::new("/a/../b")));
+        let root = if cfg!(windows) { "C:" } else { "" };
+        for path in [
+            "/data/user/0/com.kalponik.reader/Kalponik/../../../../etc/passwd",
+            "/a/../b",
+        ] {
+            assert!(!is_safe_path(Path::new(&format!("{root}{path}"))));
+        }
     }
 
     #[test]
     fn safe_path_rejects_relative_and_nul() {
         assert!(!is_safe_path(Path::new("data/x/a.epub"))); // not absolute
         assert!(!is_safe_path(Path::new("a.epub")));
-        assert!(!is_safe_path(Path::new("/data/a\0b.epub"))); // NUL byte
+        let root = if cfg!(windows) { "C:" } else { "" };
+        assert!(!is_safe_path(Path::new(&format!("{root}/data/a\0b.epub")))); // NUL byte
     }
 }

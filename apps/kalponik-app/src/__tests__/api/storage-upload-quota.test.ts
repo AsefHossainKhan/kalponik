@@ -43,7 +43,8 @@ const db = {
 };
 
 const query = (table: string) => {
-  let op: 'select' | 'insert' | 'delete' = 'select';
+  let op: 'select' | 'insert' | 'delete' | 'update' = 'select';
+  let patch: Partial<FileRow> = {};
   let rows: Omit<FileRow, 'id'>[] = [];
   const filters: Record<string, unknown> = {};
   const run = async (single: 'single' | 'maybe' | false) => {
@@ -67,6 +68,13 @@ const query = (table: string) => {
       matched.forEach((f) => (db.usage -= f.file_size));
       return { data: null, error: null };
     }
+    if (op === 'update') {
+      for (const row of matched) {
+        db.usage += (patch.file_size ?? row.file_size) - row.file_size;
+        Object.assign(row, patch);
+      }
+      return { data: null, error: null };
+    }
     if (!single) return { data: matched, error: null };
     if (matched.length) return { data: matched[0], error: null };
     return single === 'maybe'
@@ -78,6 +86,11 @@ const query = (table: string) => {
     insert: (r: Omit<FileRow, 'id'>[]) => {
       op = 'insert';
       rows = r;
+      return builder;
+    },
+    update: (values: Partial<FileRow>) => {
+      op = 'update';
+      patch = values;
       return builder;
     },
     delete: () => {
@@ -184,7 +197,17 @@ describe('POST /api/storage/upload — quota', () => {
     expect(db.usage).toBeLessThanOrEqual(QUOTA + GRACE);
   });
 
-  it('signs a re-upload with its recorded size and does not count it twice', async () => {
+  it('refuses a file over the size limit and records nothing', async () => {
+    const res = await post({ fileName: 'Kalponik/Books/huge.pdf', fileSize: 301 * MB });
+
+    expect(statusOf(res)).toBe(413);
+    expect(res.json.mock.calls[0]![0]).toMatchObject({ error: 'File too large' });
+    expect(db.files).toHaveLength(0);
+  });
+
+  // The storage refuses an upload whose size is not the signed one, so signing
+  // the recorded size made every changed cover fail.
+  it('signs a re-upload with the size being sent and counts only the difference', async () => {
     seed('user-1/Kalponik/Books/hash.epub', 777);
 
     const res = await post({ fileName: 'Kalponik/Books/hash.epub', fileSize: 999 });
@@ -192,11 +215,23 @@ describe('POST /api/storage/upload — quota', () => {
     expect(statusOf(res)).toBe(200);
     expect(getUploadSignedUrlMock).toHaveBeenCalledWith(
       'user-1/Kalponik/Books/hash.epub',
-      777,
+      999,
       1800,
     );
-    expect(res.json.mock.calls[0]![0]).toMatchObject({ usage: 777 });
+    expect(res.json.mock.calls[0]![0]).toMatchObject({ usage: 999 });
     expect(db.files).toHaveLength(1);
+    expect(db.files[0]!.file_size).toBe(999);
+  });
+
+  it('refuses a larger re-upload over quota and restores its recorded size', async () => {
+    seed('user-1/Kalponik/Books/old.epub', QUOTA - 10 * MB);
+    seed('user-1/Kalponik/Books/hash.epub', 5 * MB);
+
+    const res = await post({ fileName: 'Kalponik/Books/hash.epub', fileSize: 90 * MB });
+
+    expect(statusOf(res)).toBe(403);
+    expect(db.files[1]!.file_size).toBe(5 * MB);
+    expect(db.usage).toBe(QUOTA - 5 * MB);
   });
 
   it('drops a fresh row when signing fails', async () => {
@@ -217,6 +252,7 @@ describe('POST /api/storage/upload — quota', () => {
 
     expect(statusOf(res)).toBe(500);
     expect(db.files).toHaveLength(1);
+    expect(db.files[0]!.file_size).toBe(777);
   });
 
   // No `plans` row for this user (PGRST116), or no `plans` table at all, as on

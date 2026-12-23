@@ -148,7 +148,7 @@ describe('SelectModeActions download', () => {
       'Status',
       'Details',
       'Download',
-      'Send',
+      'Send file',
       'Delete',
       'Cancel',
     ]);
@@ -160,7 +160,7 @@ describe('SelectModeActions pack', () => {
     const onPack = vi.fn();
     render(<SelectModeActions {...baseProps} onPack={onPack} />);
 
-    fireEvent.click(getAction('Pack'));
+    fireEvent.click(getAction('Save as pack'));
 
     expect(onPack).toHaveBeenCalledTimes(1);
   });
@@ -169,7 +169,7 @@ describe('SelectModeActions pack', () => {
     const onPack = vi.fn();
     render(<SelectModeActions {...baseProps} selectedBooks={[]} onPack={onPack} />);
 
-    expect(getAction('Pack').className).toContain('btn-disabled');
+    expect(getAction('Save as pack').className).toContain('btn-disabled');
   });
 });
 
@@ -179,7 +179,7 @@ describe('Kalponik public shelf action', () => {
     const { rerender } = render(
       <SelectModeActions {...baseProps} publicShelfAction='share' onPublicShelf={onPublicShelf} />,
     );
-    fireEvent.click(screen.getByText('Public'));
+    fireEvent.click(screen.getByText('Make public'));
     expect(onPublicShelf).toHaveBeenCalledOnce();
 
     rerender(
@@ -189,13 +189,13 @@ describe('Kalponik public shelf action', () => {
         onPublicShelf={onPublicShelf}
       />,
     );
-    expect(screen.getByText('Take off')).toBeTruthy();
-    expect(screen.queryByText('Public')).toBeNull();
+    expect(screen.getByText('Make private')).toBeTruthy();
+    expect(screen.queryByText('Make public')).toBeNull();
   });
 
   it('is absent when the selection has nothing to share or take off', () => {
     render(<SelectModeActions {...baseProps} onPublicShelf={noop} />);
-    expect(screen.queryByText('Public')).toBeNull();
-    expect(screen.queryByText('Take off')).toBeNull();
+    expect(screen.queryByText('Make public')).toBeNull();
+    expect(screen.queryByText('Make private')).toBeNull();
   });
 });

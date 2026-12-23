@@ -201,7 +201,9 @@ export interface AppService {
   importBook(file: string | File, books: Book[], options?: ImportBookOptions): Promise<Book | null>;
   refreshBookMetadata(book: Book): Promise<boolean>;
   deleteBook(book: Book, deleteAction: DeleteAction): Promise<void>;
-  uploadBook(book: Book, onProgress?: ProgressHandler): Promise<void>;
+  uploadBook(book: Book, onProgress?: ProgressHandler, signal?: AbortSignal): Promise<void>;
+  /** Clears what a cancelled upload left in the cloud. */
+  deleteUploadedBookFiles(book: Book): Promise<void>;
   uploadBookCover(book: Book, onProgress?: ProgressHandler): Promise<void>;
   downloadBook(
     book: Book,

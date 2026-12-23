@@ -18,6 +18,7 @@ vi.mock('@/libs/storage', () => ({
   downloadFile: vi.fn().mockResolvedValue(undefined),
   uploadFile: vi.fn().mockResolvedValue('https://example.com/file'),
   deleteFile: vi.fn(),
+  deleteFileStrict: vi.fn(),
   createProgressHandler: vi.fn().mockReturnValue(vi.fn()),
   batchGetDownloadUrls: vi.fn().mockResolvedValue([]),
 }));
@@ -299,24 +300,84 @@ describe('cloudService', () => {
         expect(deleteCloudFile).not.toHaveBeenCalled();
       });
 
-      test('calls deleteFile for remote book and cover', async () => {
-        const { deleteFile: deleteCloudFile } = await import('@/libs/storage');
+      test('removes the remote book and its cover', async () => {
+        const { deleteFile, deleteFileStrict } = await import('@/libs/storage');
         const book = createMockBook({ uploadedAt: 1000 });
         await deleteBook(mockFs, book, 'cloud');
 
-        expect(deleteCloudFile).toHaveBeenCalledTimes(2);
+        expect(deleteFileStrict).toHaveBeenCalledTimes(1);
+        expect(deleteFile).toHaveBeenCalledTimes(1);
       });
 
-      test('does not throw when cloud delete fails', async () => {
-        const { deleteFile: deleteCloudFile } = await import('@/libs/storage');
-        vi.mocked(deleteCloudFile).mockImplementation(() => {
-          throw new Error('network error');
-        });
-        const book = createMockBook({ uploadedAt: 1000 });
-
-        // Should not throw
+      // The server's row wins a tie on `updatedAt`, so without a newer stamp
+      // the next sync marked the book uploaded again.
+      test('stamps the row so the removal outranks the synced one', async () => {
+        const book = createMockBook({ uploadedAt: 1000, updatedAt: 1000 });
         await deleteBook(mockFs, book, 'cloud');
+
+        expect(book.updatedAt).toBeGreaterThan(1000);
+      });
+
+      test('keeps the book marked uploaded when the file could not be removed', async () => {
+        const { deleteFileStrict } = await import('@/libs/storage');
+        vi.mocked(deleteFileStrict).mockRejectedValueOnce(new Error('network error'));
+        const book = createMockBook({ uploadedAt: 1000, updatedAt: 1000 });
+
+        await expect(deleteBook(mockFs, book, 'cloud')).rejects.toThrow('network error');
+        expect(book.uploadedAt).toBe(1000);
+        expect(book.updatedAt).toBe(1000);
+      });
+
+      test('clears what a failed upload left behind once the book is deleted', async () => {
+        const { deleteFileStrict } = await import('@/libs/storage');
+        const book = createMockBook({ uploadedAt: null, deletedAt: 2000, updatedAt: 2000 });
+        await deleteBook(mockFs, book, 'cloud');
+
+        expect(deleteFileStrict).toHaveBeenCalledTimes(1);
+        expect(book.updatedAt).toBe(2000);
+      });
+    });
+
+    describe('cancelled or partial upload', () => {
+      const resolvePath = async (path: string) => path;
+
+      test('does not stamp a book cancelled while its last bytes went out', async () => {
+        const { uploadFile } = await import('@/libs/storage');
+        const controller = new AbortController();
+        vi.mocked(uploadFile).mockImplementation(async (file) => {
+          if (file) controller.abort();
+          return undefined;
+        });
+        const book = createMockBook({ deletedAt: 2000 });
+
+        await expect(
+          uploadBook(mockFs, resolvePath, book, undefined, controller.signal),
+        ).rejects.toThrow();
         expect(book.uploadedAt).toBeNull();
+        expect(book.deletedAt).toBe(2000);
+        vi.mocked(uploadFile).mockReset();
+      });
+
+      test('sends no cover for a book that is refused', async () => {
+        const { uploadFile } = await import('@/libs/storage');
+        vi.mocked(uploadFile).mockReset().mockRejectedValueOnce(new Error('File too large'));
+        const book = createMockBook();
+        await expect(uploadBook(mockFs, resolvePath, book)).rejects.toThrow('File too large');
+
+        expect(uploadFile).toHaveBeenCalledTimes(1);
+        expect(book.uploadedAt).toBeNull();
+      });
+
+      test('uploads the book even when its cover fails', async () => {
+        const { uploadFile } = await import('@/libs/storage');
+        vi.mocked(uploadFile)
+          .mockResolvedValueOnce(undefined)
+          .mockRejectedValueOnce(new Error('cover refused'));
+        const book = createMockBook();
+        await uploadBook(mockFs, resolvePath, book);
+
+        expect(uploadFile).toHaveBeenCalledTimes(2);
+        expect(book.uploadedAt).not.toBeNull();
       });
     });
 

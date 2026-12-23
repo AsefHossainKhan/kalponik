@@ -28,7 +28,7 @@ import GroupItem from './GroupItem';
 import BookContextMenuPopup, { type BookContextMenuItem } from './BookContextMenuPopup';
 import { useOpenBook } from '../hooks/useOpenBook';
 import { useLibraryStore } from '@/store/libraryStore';
-import { findBookVersions } from '@/services/reflow/bookVersions';
+import { findBookVersions, type ReflowBadge } from '@/services/reflow/bookVersions';
 import { usePublicShelfStore } from '@/store/publicShelfStore';
 
 // A native popup blocks Tauri's main thread until the menu is dismissed and
@@ -110,6 +110,7 @@ interface BookshelfItemProps {
   handleUpdateReadingStatus: (book: Book, status: ReadingStatus | undefined) => void;
   showTimeRemaining: boolean;
   showSeriesIndex?: boolean;
+  reflowBadge?: ReflowBadge;
 }
 
 const BookshelfItem: React.FC<BookshelfItemProps> = ({
@@ -132,6 +133,7 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
   handleUpdateReadingStatus,
   showTimeRemaining,
   showSeriesIndex,
+  reflowBadge,
 }) => {
   const _ = useTranslation();
   const { appService } = useEnv();
@@ -502,6 +504,7 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
           'format' in item
             ? [
                 seriesIndex !== undefined ? `${item.title} #${seriesIndex}` : item.title,
+                reflowBadge && (reflowBadge === 'pdf' ? 'PDF' : _('Reflowed')),
                 pageCount && _('{{count}} pages', { count: pageCount }),
               ]
                 .filter(Boolean)
@@ -534,6 +537,7 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
               showTimeRemaining={showTimeRemaining}
               seriesIndex={seriesIndex}
               pageCount={pageCount}
+              reflowBadge={reflowBadge}
             />
           ) : (
             <GroupItem

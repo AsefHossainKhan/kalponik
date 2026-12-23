@@ -12,7 +12,11 @@ import { transformBookNoteFromDB } from '@/utils/transform';
  * erase propagates to other signed-in devices through the normal pull: notes
  * get a `deletedAt` tombstone, and the config's position fields are nulled.
  */
-export const purgeCloudBookData = async (bookHash: string, syncClient = new SyncClient()) => {
+export const purgeCloudBookData = async (
+  bookHash: string,
+  syncClient = new SyncClient(),
+  { keepNotes = false, keepSettings = false } = {},
+) => {
   const [{ configs }, { notes }] = await Promise.all([
     syncClient.pullChanges(0, 'configs', bookHash),
     syncClient.pullChanges(0, 'notes', bookHash),
@@ -20,7 +24,7 @@ export const purgeCloudBookData = async (bookHash: string, syncClient = new Sync
 
   // Pulled rows are DB-shaped (snake_case) despite the record types.
   const now = Date.now();
-  const deletedNotes: BookNote[] = ((notes ?? []) as unknown as DBBookNote[])
+  const deletedNotes: BookNote[] = ((keepNotes ? [] : (notes ?? [])) as unknown as DBBookNote[])
     .filter((note) => note.book_hash === bookHash && !note.deleted_at)
     .map((note) => ({ ...transformBookNoteFromDB(note), deletedAt: now, updatedAt: now }));
 
@@ -36,8 +40,8 @@ export const purgeCloudBookData = async (bookHash: string, syncClient = new Sync
           xpointer: null,
           progress: null,
           rsvpPosition: null,
-          searchConfig: null,
-          viewSettings: null,
+          // A column that isn't sent keeps its value.
+          ...(keepSettings ? {} : { searchConfig: null, viewSettings: null }),
           updatedAt: now,
         }) as unknown as BookConfig,
     );

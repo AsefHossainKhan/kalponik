@@ -6,7 +6,6 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useLibraryStore } from '@/store/libraryStore';
 import { usePublicShelfStore } from '@/store/publicShelfStore';
 import { useThemeStore } from '@/store/themeStore';
-import { getBookVersionGroup } from '@/services/reflow/bookVersions';
 import { eventDispatcher } from '@/utils/event';
 
 // Kalponik: confirms putting a book on the public shelf, or taking it off.
@@ -66,41 +65,26 @@ export default function PublicShelfAlert({ handleBookUpload }: PublicShelfAlertP
     await useLibraryStore.getState().updateBook(envConfig, { ...current, shelf });
   };
 
-  // A PDF and its reflowed version are one book: both go on the shelf, and
-  // both come off. Only versions the action still applies to are touched.
-  const getVersions = ({ kind, book }: NonNullable<Pending>) =>
-    getBookVersionGroup(useLibraryStore.getState().library, book).filter((version) => {
-      if (version.hash === book.hash) return true;
-      if (kind === 'share') return version.shelf !== 'public';
-      return publicBooks.some((b) => b.hash === version.hash && b.canRemove);
-    });
-
   const confirm = async () => {
     if (!pending || busy) return;
     const { kind, book } = pending;
     setBusy(true);
     try {
       if (kind === 'share') {
-        const versions = getVersions(pending);
-        for (const version of versions) {
-          if (!version.uploadedAt && !(await handleBookUpload(version))) {
-            throw new Error('not_uploaded');
-          }
+        if (!book.uploadedAt && !(await handleBookUpload(book))) {
+          throw new Error('not_uploaded');
         }
-        for (const { hash } of versions) {
-          await usePublicShelfStore.getState().share(hash);
-          await setLocalShelf(hash, 'public');
-        }
+        await usePublicShelfStore.getState().share(book.hash);
+        await setLocalShelf(book.hash, 'public');
         eventDispatcher.dispatch('toast', {
           type: 'info',
           message: _('"{{title}}" is on the public shelf', { title: book.title }),
         });
       } else {
-        for (const { hash } of getVersions(pending)) {
-          const { returnedToSharer } = await usePublicShelfStore.getState().unshare(hash);
-          const entry = publicBooks.find((b) => b.hash === hash);
-          if (returnedToSharer && entry?.sharedByMe) await setLocalShelf(hash, undefined);
-        }
+        const { hash } = book;
+        const { returnedToSharer } = await usePublicShelfStore.getState().unshare(hash);
+        const entry = publicBooks.find((b) => b.hash === hash);
+        if (returnedToSharer && entry?.sharedByMe) await setLocalShelf(hash, undefined);
         eventDispatcher.dispatch('toast', {
           type: 'info',
           message: _('"{{title}}" was taken off the public shelf', { title: book.title }),
@@ -138,10 +122,7 @@ export default function PublicShelfAlert({ handleBookUpload }: PublicShelfAlertP
           <ul className='text-base-content/80 list-disc space-y-1 ps-5 text-start text-sm'>
             <li>{_('Everyone signed in to Kalponik can find it and read it.')}</li>
             <li>{_('Your reading progress, highlights and notes stay private.')}</li>
-            <li>{_('It moves from My books to Public books. You can take it off later.')}</li>
-            {getVersions(pending).length > 1 && (
-              <li>{_('The original PDF and its reflowed version are both shared.')}</li>
-            )}
+            <li>{_('Others find it under Available online. You can take it off later.')}</li>
             <li>{_('Only share books you have the right to share.')}</li>
           </ul>
         </Alert>

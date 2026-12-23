@@ -10,13 +10,13 @@ import { useThemeStore } from '@/store/themeStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useLibraryStore } from '@/store/libraryStore';
 import { findBookVersions } from '@/services/reflow/bookVersions';
-import { markVersionOpened } from '@/services/reflow/openVersion';
 import { useMetadataEdit } from './useMetadataEdit';
 import { DeleteAction } from '@/types/system';
 import { eventDispatcher } from '@/utils/event';
 import { isAbsOfflineCapable } from '@/utils/audiobook';
 import { isWebAppPlatform } from '@/services/environment';
 import DeleteConfirmAlert from '@/components/DeleteConfirmAlert';
+import ResetReadingDataAlert from '@/components/ResetReadingDataAlert';
 import Dialog from '@/components/Dialog';
 import BookDetailView from './BookDetailView';
 import BookDetailEdit from './BookDetailEdit';
@@ -33,10 +33,8 @@ interface BookDetailModalProps {
   handleBookDeleteCloudBackup?: (book: Book) => void;
   handleBookDeleteLocalCopy?: (book: Book) => void;
   handleBookPurge?: (book: Book) => void;
-  /** Deletes one version of a book; `handleBookDelete` deletes them all. */
-  handleBookDeleteVersion?: (book: Book) => void;
-  /** Where choosing a version does more than set which one opens next. */
-  onVersionSelect?: (book: Book) => void;
+  /** Clears the place and status, and the notes too when asked, but keeps the book. */
+  handleBookReset?: (book: Book, notes: boolean) => void;
   handleBookMetadataUpdate?: (book: Book, updatedMetadata: BookMetadata, tags: string[]) => void;
   handleBookOfflineDownload?: (book: Book) => void;
   onMetadataValueClick?: (type: 'tag' | 'subject', value: string) => void;
@@ -44,7 +42,7 @@ interface BookDetailModalProps {
 
 // Purge is no longer a standalone menu action — it is an opt-in toggle on the
 // standard ('both') delete confirmation, so the menu only triggers these three.
-type DeleteMenuAction = Exclude<DeleteAction, 'purge'> | 'reflowed';
+type DeleteMenuAction = Exclude<DeleteAction, 'purge'>;
 
 interface DeleteConfig {
   title: string;
@@ -54,7 +52,7 @@ interface DeleteConfig {
 }
 
 const BookDetailModal: React.FC<BookDetailModalProps> = ({
-  book: entryBook,
+  book,
   isOpen,
   onClose,
   handleBookDownload,
@@ -63,8 +61,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
   handleBookDeleteCloudBackup,
   handleBookDeleteLocalCopy,
   handleBookPurge,
-  handleBookDeleteVersion,
-  onVersionSelect,
+  handleBookReset,
   handleBookMetadataUpdate,
   handleBookOfflineDownload,
   onMetadataValueClick,
@@ -73,13 +70,10 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
   const { envConfig, appService } = useEnv();
   const { user } = useAuth();
   const { safeAreaInsets } = useThemeStore();
-  // Everything below is about one file: of a book with an original and a
-  // reflowed version, the one picked in the switch.
-  const [book, setBook] = useState<Book>(entryBook);
-  useEffect(() => setBook(entryBook), [entryBook]);
   const library = useLibraryStore((state) => state.library);
   const versions = useMemo(() => findBookVersions(library, book), [library, book]);
   const [activeDeleteAction, setActiveDeleteAction] = useState<DeleteMenuAction | null>(null);
+  const [showReset, setShowReset] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [bookMeta, setBookMeta] = useState<BookMetadata | null>(null);
@@ -113,9 +107,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
   const deleteConfigs: Record<DeleteMenuAction, DeleteConfig> = {
     both: {
       title: _('Confirm Deletion'),
-      message: versions
-        ? _('This deletes the original PDF and its reflowed version.')
-        : _('Are you sure to delete the selected book?'),
+      message: _('Are you sure to delete the selected book?'),
       handler: handleBookDelete,
       showPurgeToggle: !!handleBookPurge,
     },
@@ -128,11 +120,6 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
       title: _('Confirm Deletion'),
       message: _('Are you sure to delete the local copy of the selected book?'),
       handler: handleBookDeleteLocalCopy,
-    },
-    reflowed: {
-      title: _('Confirm Deletion'),
-      message: _('This deletes the reflowed version. The original PDF stays.'),
-      handler: () => versions && handleBookDeleteVersion?.(versions.reflowed),
     },
   };
 
@@ -163,6 +150,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
     setBookMeta(null);
     setEditMode(false);
     setActiveDeleteAction(null);
+    setShowReset(false);
     onClose();
   };
 
@@ -214,20 +202,9 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
     setActiveDeleteAction(null);
   };
 
-  const handleSelectVersion = (version: 'original' | 'reflowed') => {
-    if (!versions) return;
-    if (onVersionSelect) {
-      handleClose();
-      onVersionSelect(versions[version]);
-      return;
-    }
-    setBook(versions[version]);
-    void markVersionOpened(envConfig, versions[version].hash);
-  };
-
   const handleConvert = () => {
     handleClose();
-    eventDispatcher.dispatch('convert-pdf', { book: versions?.original ?? book });
+    eventDispatcher.dispatch('convert-pdf', { book });
   };
 
   const handleDelete = () => handleDeleteAction('both');
@@ -321,23 +298,13 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
                 fileSize={fileSize}
                 shareEnabled={shareEnabled}
                 onEdit={handleBookMetadataUpdate ? handleEditMetadata : undefined}
-                version={
-                  versions
-                    ? book.hash === versions.original.hash
-                      ? 'original'
-                      : 'reflowed'
-                    : undefined
-                }
-                onVersionChange={handleSelectVersion}
                 onConvert={book.format === 'PDF' && !versions ? handleConvert : undefined}
                 // Not from the reader, which may have the reflowed file open.
-                onConvertAgain={versions && handleBookDelete ? handleConvert : undefined}
-                onDelete={handleBookDelete ? handleDelete : undefined}
-                onDeleteReflowed={
-                  versions && handleBookDeleteVersion
-                    ? () => handleDeleteAction('reflowed')
-                    : undefined
+                onConvertAgain={
+                  book.format === 'PDF' && versions && handleBookDelete ? handleConvert : undefined
                 }
+                onReset={handleBookReset ? () => setShowReset(true) : undefined}
+                onDelete={handleBookDelete ? handleDelete : undefined}
                 onDeleteCloudBackup={
                   handleBookDeleteCloudBackup ? handleDeleteCloudBackup : undefined
                 }
@@ -370,6 +337,21 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
         {isLoading && (
           <div className='fixed inset-0 z-50 flex items-center justify-center'>
             <Spinner loading />
+          </div>
+        )}
+
+        {showReset && (
+          <div
+            className='fixed bottom-0 left-0 right-0 z-50 flex justify-center'
+            style={{ paddingBottom: `${(safeAreaInsets?.bottom || 0) + 16}px` }}
+          >
+            <ResetReadingDataAlert
+              onCancel={() => setShowReset(false)}
+              onConfirm={(notes) => {
+                handleClose();
+                handleBookReset?.(book, notes);
+              }}
+            />
           </div>
         )}
 

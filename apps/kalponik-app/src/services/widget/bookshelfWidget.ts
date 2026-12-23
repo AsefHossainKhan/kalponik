@@ -2,7 +2,6 @@ import type { Book, BooksGroup } from '@/types/book';
 import type { AppService } from '@/types/system';
 import type { BookshelfDefinition } from '@/types/bookshelf';
 import { LibraryGroupByType, type SystemSettings } from '@/types/settings';
-import { collapseBookVersions } from '@/services/reflow/bookVersions';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { getCoverFilename, isCurrentlyReadingBook } from '@/utils/book';
@@ -199,7 +198,7 @@ const refreshBookshelfWidgetImpl = async (
   playback?: BookshelfWidgetPlayback,
 ): Promise<void> => {
   if (!appService.isMobileApp) return;
-  const library = collapseBookVersions(useLibraryStore.getState().library);
+  const { library } = useLibraryStore.getState();
   const { settings } = useSettingsStore.getState();
 
   let targets: BookshelfWidgetInstance[];

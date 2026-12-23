@@ -33,6 +33,7 @@ import { saveBookMetadataEdit } from '@/services/bookMetadataEdit';
 import { eventDispatcher } from '@/utils/event';
 import { transferManager } from '@/services/transferManager';
 import { purgeCloudBookData } from '@/services/purgeCloudBookData';
+import { resetReadingData } from '@/services/resetReadingData';
 import { isKalponikCloudStorageActive } from '@/services/sync/cloudSyncProvider';
 import { getFilename, getFolderImportGroupName, joinScannedPath } from '@/utils/path';
 import {
@@ -140,8 +141,7 @@ import ModalPortal from '@/components/ModalPortal';
 import TransferQueuePanel from './components/TransferQueuePanel';
 import FinishedFilterChips from './components/FinishedFilterChips';
 import { mergePublicShelf } from './utils/shelves';
-import { getDeletionTargets, type VersionScope } from '@/services/reflow/bookVersions';
-import { usePublicShelfStore } from '@/store/publicShelfStore';
+import { reclaimOwnBooks, usePublicShelfStore } from '@/store/publicShelfStore';
 import { PUBLIC_BOOKSHELF_ID } from '@/services/bookshelves/definitions';
 
 /** Skip tiny non-book artifacts during folder auto-scan (matches the manual import dialog default). */
@@ -413,8 +413,9 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     usePublicShelfStore
       .getState()
       .refresh()
+      .then(() => reclaimOwnBooks(envConfig))
       .catch((error) => console.warn('Public shelf refresh failed:', error));
-  }, [user]);
+  }, [user, envConfig]);
   useEffect(() => {
     refreshPublicShelf();
   }, [refreshPublicShelf]);
@@ -1029,6 +1030,9 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     const failedImports: Array<{ filename: string; errorMessage: string }> = [];
     const failedPaths: string[] = [];
     const successfulImports: string[] = [];
+    // Kalponik: PDFs that weren't in the library before this run.
+    const knownHashes = new Set(library.filter((b) => !b.deletedAt).map((b) => b.hash));
+    const addedPdfs = new Map<string, Book>();
 
     // Kalponik's own Books/ prefix is resolved once at app init and persisted
     // in `settings.localBooksDir`. We hand it to `ingestFile` so the in-place
@@ -1116,6 +1120,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
         );
         if (!book) return null;
         successfulImports.push(book.title);
+        if (book.format === 'PDF' && !knownHashes.has(book.hash)) addedPdfs.set(book.hash, book);
         return book;
       } catch (error) {
         const filename = typeof file === 'string' ? file : file.name;
@@ -1183,6 +1188,10 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
         timeout: 2000,
         type: 'success',
       });
+    }
+
+    if (!options.silent && addedPdfs.size > 0) {
+      eventDispatcher.dispatch('offer-pdf-conversion', { books: [...addedPdfs.values()] });
     }
 
     setLoading(false);
@@ -1280,23 +1289,26 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     setBooksTransferProgress,
   );
 
-  // Kalponik: the library shows a PDF and its reflowed version as one book, so
-  // deleting it there deletes both; Book Details can act on one version.
-  const handleBookDelete = (deleteAction: DeleteAction, scope: VersionScope = 'entry') => {
-    const deleteOne = deleteBookVersion(deleteAction);
-    return async (book: Book, syncBooks = true) => {
-      const { library } = useLibraryStore.getState();
-      const targets = getDeletionTargets(library, book, deleteAction, scope);
-      for (const [index, target] of targets.entries()) {
-        const isLast = index === targets.length - 1;
-        if (!(await deleteOne(target, syncBooks && isLast, !isLast))) return false;
-      }
-      return true;
-    };
+  const handleBookReset = async (book: Book, notes: boolean) => {
+    try {
+      await resetReadingData(envConfig, book, { notes, isLoggedIn: !!user });
+      pushLibrary();
+      eventDispatcher.dispatch('toast', {
+        type: 'info',
+        timeout: 2000,
+        message: _('Reading data was reset: {{title}}', { title: book.title }),
+      });
+    } catch (error) {
+      console.error('Failed to reset reading data:', error);
+      eventDispatcher.dispatch('toast', {
+        type: 'error',
+        message: _('Reading data couldn’t be reset. Check your connection and try again.'),
+      });
+    }
   };
 
-  const deleteBookVersion = (deleteAction: DeleteAction) => {
-    return async (book: Book, syncBooks: boolean, silent: boolean) => {
+  const handleBookDelete = (deleteAction: DeleteAction) => {
+    return async (book: Book, syncBooks = true) => {
       const deletionMessages = {
         both: _('Book deleted: {{title}}', { title: book.title }),
         cloud: _('Deleted cloud backup of the book: {{title}}', { title: book.title }),
@@ -1310,6 +1322,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
         purge: _('Failed to purge book data: {{title}}', { title: book.title }),
       };
 
+      // The transfer queue removes the cloud copy and says how that went.
+      let queueReports = false;
       try {
         // Purge also erases the book's synced progress and notes, or the next
         // open pulls them straight back (#6532). It runs first: if the network
@@ -1324,6 +1338,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
         if (deleteAction === 'local' || deleteAction === 'both' || deleteAction === 'purge') {
           await appService?.deleteBook(book, deleteAction === 'purge' ? 'purge' : 'local');
           if (deleteAction === 'both' || deleteAction === 'purge') {
+            // An upload that finished after this would bring the book back.
+            transferManager.cancelBookUpload(book.hash);
             // The tombstone also bumps `updatedAt`, so it outranks the row's
             // own older page-turn progress in the whole-row sync merge — see
             // markBookDeleted for what broke without that (#6663).
@@ -1347,17 +1363,18 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
         // BookDetailModal.)
         if (deleteAction === 'cloud' || deleteAction === 'both' || deleteAction === 'purge') {
           if (isKalponikCloudStorageActive(useSettingsStore.getState().settings)) {
-            const transferId = transferManager.queueDelete(book, 1, true);
+            const transferId = transferManager.queueDelete(book, 1, deleteAction !== 'cloud');
             if (!transferId) {
               throw new Error('Failed to queue cloud deletion');
             }
+            queueReports = deleteAction === 'cloud';
           } else {
             book.uploadedAt = null;
             await updateBook(envConfig, book);
           }
         }
 
-        if (!silent) {
+        if (!queueReports) {
           eventDispatcher.dispatch('toast', {
             type: 'info',
             timeout: 1000,
@@ -2161,7 +2178,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
                   {_('Library')}
                 </button>
                 <span className='truncate px-1 py-1 font-semibold'>
-                  {onlyShelfId === PUBLIC_BOOKSHELF_ID ? _('Public books') : null}
+                  {onlyShelfId === PUBLIC_BOOKSHELF_ID ? _('Available online') : null}
                 </span>
               </div>
             )}
@@ -2178,7 +2195,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
               handleBookDelete={handleBookDelete('both')}
               handleBookPurge={handleBookDelete('purge')}
               handleBookDeleteLocalCopy={handleBookDelete('local')}
-              handleBookDeleteVersion={handleBookDelete('both', 'version')}
               handleSetSelectMode={handleSetSelectMode}
               handleShowDetailsBook={handleShowDetailsBook}
               handleLibraryNavigation={handleLibraryNavigation}
@@ -2225,13 +2241,11 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           // removing just its cloud copy is not expressible: the next sync would
           // upload the still-local book straight back (#5084).
           handleBookDeleteCloudBackup={
-            isKalponikCloudStorageActive(settings)
-              ? handleBookDelete('cloud', 'version')
-              : undefined
+            isKalponikCloudStorageActive(settings) ? handleBookDelete('cloud') : undefined
           }
-          handleBookDeleteLocalCopy={handleBookDelete('local', 'version')}
-          handleBookDeleteVersion={handleBookDelete('both', 'version')}
+          handleBookDeleteLocalCopy={handleBookDelete('local')}
           handleBookPurge={handleBookDelete('purge')}
+          handleBookReset={handleBookReset}
           handleBookMetadataUpdate={handleUpdateMetadata}
           handleBookOfflineDownload={isTauriAppPlatform() ? handleBookOfflineDownload : undefined}
           onMetadataValueClick={handleMetadataValueClick}

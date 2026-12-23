@@ -195,7 +195,7 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
             )}
           >
             <IoShareSocialOutline />
-            <div>{_('Send')}</div>
+            <div>{_('Send file')}</div>
           </button>
         )}
         {sendNearbyEnabled && (
@@ -207,7 +207,7 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
             )}
           >
             <MdWifiTethering />
-            <div>{_('Nearby')}</div>
+            <div>{_('Send nearby')}</div>
           </button>
         )}
         {onPack && (
@@ -219,7 +219,7 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
             )}
           >
             <MdOutlineArchive />
-            <div>{_('Pack')}</div>
+            <div>{_('Save as pack')}</div>
           </button>
         )}
         {publicShelfAction && onPublicShelf && (
@@ -233,7 +233,7 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
             className='flex flex-col items-center justify-center gap-1'
           >
             {publicShelfAction === 'share' ? <MdPublic /> : <MdPublicOff />}
-            <div>{publicShelfAction === 'share' ? _('Public') : _('Take off')}</div>
+            <div>{publicShelfAction === 'share' ? _('Make public') : _('Make private')}</div>
           </button>
         )}
         <button

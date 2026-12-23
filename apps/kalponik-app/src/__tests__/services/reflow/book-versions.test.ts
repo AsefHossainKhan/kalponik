@@ -2,15 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Book } from '@/types/book';
 import {
-  collapseBookVersions,
-  expandVersionHashes,
   findBookVersions,
-  getBookVersionGroup,
-  getDeletionTargets,
   getReflowSourceHash,
+  indexReflowBadges,
   linkReflowedVersion,
   reflowIdentifier,
-  withVersionMetadata,
 } from '@/services/reflow/bookVersions';
 
 const PDF = 'a'.repeat(32);
@@ -51,8 +47,6 @@ const epub = (over: Partial<Book> = {}) =>
     updatedAt: 2000,
     ...over,
   });
-
-const hashes = (books: Book[]) => books.map((b) => b.hash);
 
 describe('the link from a reflowed book to its PDF', () => {
   it('reads the link from the metadata field', () => {
@@ -107,78 +101,16 @@ describe('findBookVersions', () => {
   });
 });
 
-describe('collapseBookVersions', () => {
-  it('shows one entry: the version last opened on this device', () => {
-    const readingPdf = [pdf({ versionOpenedAt: 9000 }), epub({ versionOpenedAt: 8000 }), book({})];
-    expect(hashes(collapseBookVersions(readingPdf))).toEqual([PDF, OTHER]);
-    const readingEpub = [pdf({ versionOpenedAt: 9000 }), epub({ versionOpenedAt: 9500 })];
-    expect(hashes(collapseBookVersions(readingEpub))).toEqual([EPUB]);
-  });
-
-  it('shows the version read last anywhere when this device opened neither', () => {
-    expect(hashes(collapseBookVersions([pdf({ updatedAt: 9000 }), epub()]))).toEqual([PDF]);
-    expect(hashes(collapseBookVersions([pdf(), epub()]))).toEqual([EPUB]);
-  });
-
-  it('returns library rows themselves, and the same array when nothing pairs', () => {
-    const rows = [pdf(), epub()];
-    expect(collapseBookVersions(rows)[0]).toBe(rows[1]);
-    const alone = [pdf(), book({})];
-    expect(collapseBookVersions(alone)).toBe(alone);
-  });
-
-  it('shows the reflowed book on its own once the PDF is gone', () => {
-    expect(hashes(collapseBookVersions([pdf({ deletedAt: 5 }), epub()]))).toEqual([PDF, EPUB]);
-    expect(hashes(collapseBookVersions([epub()]))).toEqual([EPUB]);
-  });
-});
-
-describe('actions on the entry', () => {
-  const library = [pdf(), epub(), book({})];
-
-  it('expands selected hashes to both versions and leaves group ids alone', () => {
-    expect(expandVersionHashes(library, [EPUB, OTHER, 'group-id'])).toEqual([
-      EPUB,
-      PDF,
-      OTHER,
-      'group-id',
+describe('indexReflowBadges', () => {
+  it('names each of the two, and leaves other books alone', () => {
+    expect([...indexReflowBadges([pdf(), epub(), book({})])]).toEqual([
+      [PDF, 'pdf'],
+      [EPUB, 'reflowed'],
     ]);
-    expect(expandVersionHashes(library, [PDF, EPUB])).toEqual([PDF, EPUB]);
   });
 
-  it('lists the group with the given version first', () => {
-    expect(hashes(getBookVersionGroup(library, library[0]!))).toEqual([PDF, EPUB]);
-    expect(hashes(getBookVersionGroup(library, library[2]!))).toEqual([OTHER]);
-  });
-});
-
-describe('getDeletionTargets', () => {
-  const synced = { uploadedAt: 1, downloadedAt: 1 };
-
-  it('deletes both versions with the entry, the reflowed one first', () => {
-    const library = [pdf(), epub()];
-    expect(hashes(getDeletionTargets(library, library[0]!, 'both', 'entry'))).toEqual([EPUB, PDF]);
-    expect(hashes(getDeletionTargets(library, library[1]!, 'purge', 'entry'))).toEqual([EPUB, PDF]);
-  });
-
-  it('deletes only the version asked for', () => {
-    const library = [pdf(), epub()];
-    expect(hashes(getDeletionTargets(library, library[1]!, 'both', 'version'))).toEqual([EPUB]);
-    expect(hashes(getDeletionTargets(library, library[0]!, 'both', 'version'))).toEqual([PDF]);
-  });
-
-  it('frees the device of both files, but never of a file with no cloud copy', () => {
-    const both = [pdf(synced), epub(synced)];
-    expect(hashes(getDeletionTargets(both, both[0]!, 'local', 'entry'))).toEqual([EPUB, PDF]);
-    const pending = [pdf(synced), epub({ downloadedAt: 1 })];
-    expect(hashes(getDeletionTargets(pending, pending[0]!, 'local', 'entry'))).toEqual([PDF]);
-  });
-
-  it('passes a book with one version through as it is', () => {
-    const single = book({});
-    expect(getDeletionTargets([single], single, 'both', 'entry')).toEqual([single]);
-    // A public-shelf stub is not in the library at all.
-    expect(getDeletionTargets([], single, 'local', 'entry')).toEqual([single]);
+  it('drops the PDF badge once the reflowed book is gone', () => {
+    expect(indexReflowBadges([pdf(), epub({ deletedAt: 1 })]).size).toBe(0);
   });
 });
 
@@ -207,7 +139,6 @@ describe('linkReflowedVersion', () => {
       groupName: 'Work',
       groupUpdatedAt: 5000,
       metadataUpdatedAt: 5000,
-      versionOpenedAt: 5000,
     });
     expect(linked.metadata).toMatchObject({
       title: 'Agents',
@@ -222,26 +153,5 @@ describe('linkReflowedVersion', () => {
     const row = fresh();
     row.metadata!.identifier = reflowIdentifier(OTHER);
     expect(getReflowSourceHash(linkReflowedVersion(pdf(), row, 5000))).toBe(PDF);
-  });
-});
-
-describe('withVersionMetadata', () => {
-  it("copies an edit but not the other file's identity", () => {
-    const edited = {
-      title: 'New',
-      author: 'Bo',
-      language: 'en',
-      identifier: reflowIdentifier(PDF),
-      reflowOf: PDF,
-      series: 'S',
-    };
-    const original = pdf({ metadata: { title: 'Old', author: '', language: '', identifier: 'x' } });
-    expect(withVersionMetadata(original, edited)).toEqual({
-      title: 'New',
-      author: 'Bo',
-      language: 'en',
-      identifier: 'x',
-      series: 'S',
-    });
   });
 });

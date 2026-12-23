@@ -132,7 +132,7 @@ export const transformBookToDB = (book: unknown, userId: string): DBBook => {
     uploaded_at: uploadedAt ? new Date(uploadedAt).toISOString() : null,
     // Only when set, so a server without the column (before migration 037)
     // still accepts private books, and the server keeps a shelf it set.
-    ...((book as Book).shelf ? { shelf: (book as Book).shelf } : {}),
+    ...((book as Book).shelf !== undefined ? { shelf: (book as Book).shelf } : {}),
   };
 };
 

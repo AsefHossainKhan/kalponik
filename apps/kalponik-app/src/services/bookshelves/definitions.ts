@@ -14,7 +14,8 @@ export const RECENT_BOOKSHELF_ID = 'recent';
 export const AUDIOBOOKS_BOOKSHELF_ID = 'audiobooks';
 export const PODCASTS_BOOKSHELF_ID = 'podcasts';
 export const FINISHED_BOOKSHELF_ID = 'finished';
-// Kalponik: books every member can read (src/libs/publicShelf.ts).
+// Kalponik: books in the cloud that aren't on this device, the reader's own and
+// the ones every member can read (src/libs/publicShelf.ts).
 export const PUBLIC_BOOKSHELF_ID = 'public';
 export const BUILTIN_BOOKSHELF_IDS = [
   'recent',
@@ -48,7 +49,7 @@ export const bookshelfName = (shelf: BookshelfDefinition) =>
         : shelf.id === FINISHED_BOOKSHELF_ID
           ? _('Finished books')
           : shelf.id === PUBLIC_BOOKSHELF_ID
-            ? _('Public books')
+            ? _('Available online')
             : _('My books'));
 // Keep existing serialized layouts compatible; only Carousel is a per-shelf choice.
 export const resolveBookshelfLayout = (
@@ -271,7 +272,8 @@ export const defaultBookshelves = (settings: Partial<SystemSettings>): Bookshelf
     },
   },
   {
-    // Kalponik: exclusive, so public books stay out of My books (Default);
+    // Kalponik: exclusive, so online books stay out of My books (Default) until
+    // they are downloaded;
     // Currently reading still shows the ones you have started.
     ...createBookshelf('', PUBLIC_BOOKSHELF_ID),
     exclusive: true,

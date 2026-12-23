@@ -177,6 +177,7 @@ const DEVICE_LOCAL_BOOK_FIELDS = [
   'coverDownloadedAt',
   'absDownloadedAt',
   'versionOpenedAt',
+  'ownFile',
 ] as const satisfies readonly (keyof Book)[];
 
 /** A copy of `book` safe to publish to — or adopt from — the shared index. */

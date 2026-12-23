@@ -11,6 +11,7 @@ import {
   uploadFile,
   uploadReplicaFile,
   deleteFile as deleteCloudFile,
+  deleteFileStrict as deleteCloudFileStrict,
   listAllFiles,
   purgeFiles,
   createProgressHandler,
@@ -46,6 +47,12 @@ const purgeCloudBookData = async (bookHash: string): Promise<void> => {
     console.warn('Failed to delete synced book data:', error);
   }
 };
+
+/** Removes a book's own file from the cloud, or throws; its cover is best-effort. */
+export async function deleteUploadedBookFiles(book: Book): Promise<void> {
+  await deleteCloudFileStrict(`${CLOUD_BOOKS_SUBDIR}/${getRemoteBookFilename(book)}`);
+  await deleteCloudFile(`${CLOUD_BOOKS_SUBDIR}/${getCoverFilename(book)}`);
+}
 
 export async function deleteBook(
   fs: FileSystem,
@@ -111,18 +118,18 @@ export async function deleteBook(
       book.coverDownloadedAt = null;
     }
   }
-  if ((deleteAction === 'cloud' || deleteAction === 'both') && book.uploadedAt) {
-    const fps = [getRemoteBookFilename(book), getCoverFilename(book)];
-    for (const fp of fps) {
-      const cfp = `${CLOUD_BOOKS_SUBDIR}/${fp}`;
-      try {
-        deleteCloudFile(cfp);
-      } catch (error) {
-        console.log('Failed to delete uploaded file:', error);
-      }
-    }
+  // A deleted book is cleaned up even without `uploadedAt`: an upload that
+  // failed or was cancelled can leave its cover or its file behind.
+  if (
+    (deleteAction === 'cloud' || deleteAction === 'both') &&
+    (book.uploadedAt || book.deletedAt)
+  ) {
+    await deleteUploadedBookFiles(book);
     void purgeCloudBookData(book.hash);
     book.uploadedAt = null;
+    // The removal has to outrank the row the server holds, or the next sync
+    // brings its `uploadedAt` back. A tombstone already carries its own stamp.
+    if (!book.deletedAt) book.updatedAt = Date.now();
   }
 }
 
@@ -136,16 +143,19 @@ export async function uploadFileToCloud(
   hash: string,
   temp: boolean = false,
   media?: string,
+  signal?: AbortSignal,
 ): Promise<string | undefined> {
   console.log('Uploading file:', lfp, 'to', cfp);
   const file = await fs.openFile(lfp, base, cfp);
   const localFullpath = await resolveFilePath(lfp, base);
-  const downloadUrl = await uploadFile(file, localFullpath, handleProgress, hash, temp, media);
-  const f = file as ClosableFile;
-  if (f && f.close) {
-    await f.close();
+  try {
+    return await uploadFile(file, localFullpath, handleProgress, hash, temp, media, signal);
+  } finally {
+    const f = file as ClosableFile;
+    if (f && f.close) {
+      await f.close();
+    }
   }
-  return downloadUrl;
 }
 
 // Upload a single replica binary to the cloud under
@@ -218,6 +228,7 @@ export async function uploadBook(
   resolveFilePath: (path: string, base: BaseDir) => Promise<string>,
   book: Book,
   onProgress?: ProgressHandler,
+  signal?: AbortSignal,
 ): Promise<void> {
   // A public book's file is the shared copy; it is never uploaded from here.
   if (book.shelf === 'public') return;
@@ -242,13 +253,8 @@ export async function uploadBook(
   const toUploadFpCount = coverExist ? 2 : 1;
   const handleProgress = createProgressHandler(toUploadFpCount, completedFiles, onProgress);
 
-  if (coverExist) {
-    const lfp = getCoverFilename(book);
-    const cfp = `${CLOUD_BOOKS_SUBDIR}/${getCoverFilename(book)}`;
-    await uploadFileToCloud(fs, resolveFilePath, lfp, cfp, 'Books', handleProgress, book.hash);
-    completedFiles.count++;
-  }
-
+  // The book goes first: if it is refused, as one over the size limit is, no
+  // cover is left behind without it.
   const cfp = `${CLOUD_BOOKS_SUBDIR}/${getRemoteBookFilename(book)}`;
   await uploadFileToCloud(
     fs,
@@ -258,8 +264,38 @@ export async function uploadBook(
     bookSource.base,
     handleProgress,
     book.hash,
+    false,
+    undefined,
+    signal,
   );
   completedFiles.count++;
+
+  if (coverExist) {
+    const lfp = getCoverFilename(book);
+    const cfp = `${CLOUD_BOOKS_SUBDIR}/${getCoverFilename(book)}`;
+    try {
+      await uploadFileToCloud(
+        fs,
+        resolveFilePath,
+        lfp,
+        cfp,
+        'Books',
+        handleProgress,
+        book.hash,
+        false,
+        undefined,
+        signal,
+      );
+    } catch (error) {
+      signal?.throwIfAborted();
+      // The book is there, and it matters more than its cover.
+      console.warn('Failed to upload the cover:', error);
+    }
+    completedFiles.count++;
+  }
+  // Cancelled, or deleted, while the last bytes went out: stamping the row now
+  // would mark it uploaded and undo the deletion.
+  signal?.throwIfAborted();
 
   book.deletedAt = null;
   book.fileSyncDeletionRequestedAt = null;

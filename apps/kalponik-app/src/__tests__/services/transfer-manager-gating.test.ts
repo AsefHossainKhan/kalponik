@@ -4,6 +4,7 @@ import { useTransferStore, TransferItem } from '@/store/transferStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import type { SystemSettings } from '@/types/settings';
 
+vi.mock('@/store/publicShelfStore', () => ({ isAlreadyOnline: async () => false }));
 vi.mock('@/utils/event', () => ({
   eventDispatcher: {
     dispatch: vi.fn(),

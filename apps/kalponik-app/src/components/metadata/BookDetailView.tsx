@@ -6,7 +6,8 @@ import {
   MdOutlineDelete,
   MdOutlineDownloadForOffline,
   MdOutlineEdit,
-  MdMenu,
+  MdMoreHoriz,
+  MdRestartAlt,
   MdExpandMore,
   MdExpandLess,
 } from 'react-icons/md';
@@ -38,20 +39,16 @@ import BookCover from '@/components/BookCover';
 import BookCoverViewer, { useBookCoverViewer } from '@/components/BookCoverViewer';
 import Dropdown from '../Dropdown';
 import MenuItem from '../MenuItem';
-import VersionSwitch from '../VersionSwitch';
 
 interface BookDetailViewProps {
   book: Book;
   metadata: BookMetadata | null;
   fileSize: number | null;
   shareEnabled?: boolean;
-  /** Which version is shown, for a book that is both a PDF and its reflowed EPUB. */
-  version?: 'original' | 'reflowed';
-  onVersionChange?: (version: 'original' | 'reflowed') => void;
   onConvert?: () => void;
   onConvertAgain?: () => void;
-  onDeleteReflowed?: () => void;
   onEdit?: () => void;
+  onReset?: () => void;
   onDelete?: () => void;
   onDeleteCloudBackup?: () => void;
   onDeleteLocalCopy?: () => void;
@@ -64,17 +61,18 @@ interface BookDetailViewProps {
   onMetadataValueClick?: (type: 'tag' | 'subject', value: string) => void;
 }
 
+/** An action is an icon over its name: the icons alone were a guessing game. */
+const ACTION_CLASS = 'flex min-w-16 flex-col items-center gap-1 rounded-lg p-2 text-xs';
+
 const BookDetailView: React.FC<BookDetailViewProps> = ({
   book,
   metadata,
   fileSize,
   shareEnabled,
-  version,
-  onVersionChange,
   onConvert,
   onConvertAgain,
-  onDeleteReflowed,
   onEdit,
+  onReset,
   onDelete,
   onDeleteCloudBackup,
   onDeleteLocalCopy,
@@ -153,140 +151,154 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
               {formatAuthors(book.author, book.primaryLanguage) || _('Unknown')}
             </p>
           </div>
-          <div className='flex flex-nowrap items-center gap-3 sm:gap-x-4'>
-            {onEdit && (
-              <button
-                onClick={onEdit}
-                className={!metadata ? 'btn-disabled opacity-50' : ''}
-                title={_('Edit Metadata')}
-              >
-                <MdOutlineEdit className='hover:fill-blue-500' />
-              </button>
-            )}
-            {book.uploadedAt && onDownload && (
-              <button onClick={onDownload} title={_('Download from Cloud')}>
-                <MdOutlineCloudDownload className='fill-base-content' />
-              </button>
-            )}
-            {/* A feed book is fileless — there is nothing to push (#5307). */}
-            {book.downloadedAt && !isFeedBook(book) && onUpload && (
-              <button onClick={onUpload} title={_('Upload to Cloud')}>
-                <MdOutlineCloudUpload className='fill-base-content' />
-              </button>
-            )}
-            {onDownloadOffline && !book.absDownloadedAt && (
-              <button
-                onClick={onDownloadOffline}
-                title={_('Download for Offline')}
-                aria-label={_('Download for Offline')}
-                className='flex items-center gap-1'
-              >
-                <MdOutlineDownloadForOffline className='fill-base-content' />
-              </button>
-            )}
-            {onDelete && (
-              <Dropdown
-                label={_('Delete Book Options')}
-                className='dropdown-bottom dropdown-center flex justify-center'
-                buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0'
-                toggleButton={<MdOutlineDelete className='fill-red-500' />}
-              >
-                <div
-                  className={clsx(
-                    'delete-menu dropdown-content no-triangle relative!',
-                    'border-base-300 bg-base-200! z-20 mt-1 max-w-[90vw] shadow-2xl',
-                  )}
-                >
-                  <MenuItem
-                    noIcon
-                    transient
-                    label={_('Remove from Cloud & Device')}
-                    onClick={onDelete}
-                  />
-                  {/* Offered only where a cloud-only removal means something: a
-                      third-party provider mirrors the library, so it would just
-                      re-upload the still-local book on its next sync (#5084). */}
-                  {onDeleteCloudBackup && (
-                    <MenuItem
-                      noIcon
-                      transient
-                      label={_('Remove from Cloud Only')}
-                      onClick={onDeleteCloudBackup}
-                      disabled={!book.uploadedAt}
-                    />
-                  )}
-                  <MenuItem
-                    noIcon
-                    transient
-                    label={_('Remove from Device Only')}
-                    onClick={onDeleteLocalCopy}
-                    disabled={!book.downloadedAt && !book.absDownloadedAt}
-                  />
-                  {onDeleteReflowed && (
-                    <MenuItem
-                      noIcon
-                      transient
-                      label={_('Remove Reflowed Version Only')}
-                      onClick={onDeleteReflowed}
-                    />
-                  )}
-                </div>
-              </Dropdown>
-            )}
-            <Dropdown
-              label={_('More Actions')}
-              className='dropdown-bottom dropdown-center flex justify-center'
-              buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0'
-              toggleButton={<MdMenu className='fill-base-content' />}
-            >
-              <div
-                className={clsx(
-                  'more-menu dropdown-content no-triangle relative!',
-                  'border-base-300 bg-base-200! z-20 mt-1 max-w-[90vw] shadow-2xl',
-                )}
-              >
-                <MenuItem
-                  noIcon
-                  transient
-                  label={_('Search on Goodreads')}
-                  onClick={() =>
-                    openExternalUrl(getGoodreadsSearchUrl(getBookGoodreadsQuery(book)))
-                  }
-                />
-                {onConvertAgain && (
-                  <MenuItem noIcon transient label={_('Convert Again')} onClick={onConvertAgain} />
-                )}
-                {onShare && (
-                  <MenuItem
-                    noIcon
-                    transient
-                    label={_('Share Book')}
-                    disabled={!shareEnabled}
-                    tooltip={
-                      shareEnabled
-                        ? undefined
-                        : _('Sign in and make the book available to share it')
-                    }
-                    onClick={onShare}
-                  />
-                )}
-                {onExport && (
-                  <MenuItem
-                    noIcon
-                    transient
-                    label={_('Export Book')}
-                    disabled={!hasLocalFile}
-                    tooltip={hasLocalFile ? undefined : _('Download the book to export it')}
-                    onClick={onExport}
-                  />
-                )}
-              </div>
-            </Dropdown>
-          </div>
         </div>
       </div>
 
-      {version && onVersionChange && <VersionSwitch version={version} onChange={onVersionChange} />}
+      <div className='mb-4 flex flex-wrap items-start justify-center gap-1'>
+        {onEdit && (
+          <button
+            onClick={onEdit}
+            className={clsx(ACTION_CLASS, !metadata && 'btn-disabled opacity-50')}
+            title={_('Edit Metadata')}
+          >
+            <MdOutlineEdit />
+            {_('Edit')}
+          </button>
+        )}
+        {book.uploadedAt && onDownload && (
+          <button className={ACTION_CLASS} onClick={onDownload} title={_('Download from Cloud')}>
+            <MdOutlineCloudDownload className='fill-base-content' />
+            {book.downloadedAt ? _('Download Again') : _('Download')}
+          </button>
+        )}
+        {/* A feed book is fileless — there is nothing to push (#5307). */}
+        {book.downloadedAt && !isFeedBook(book) && onUpload && (
+          <button className={ACTION_CLASS} onClick={onUpload} title={_('Upload to Cloud')}>
+            <MdOutlineCloudUpload className='fill-base-content' />
+            {book.uploadedAt ? _('Upload Again') : _('Upload')}
+          </button>
+        )}
+        {onDownloadOffline && !book.absDownloadedAt && (
+          <button
+            onClick={onDownloadOffline}
+            title={_('Download for Offline')}
+            aria-label={_('Download for Offline')}
+            className={ACTION_CLASS}
+          >
+            <MdOutlineDownloadForOffline className='fill-base-content' />
+            {_('Offline')}
+          </button>
+        )}
+        {onReset && (
+          <button className={ACTION_CLASS} onClick={onReset} title={_('Reset Reading Data')}>
+            <MdRestartAlt className='fill-base-content' />
+            {_('Reset')}
+          </button>
+        )}
+        {onDelete && (
+          <Dropdown
+            label={_('Delete Book Options')}
+            className='dropdown-bottom dropdown-center flex justify-center'
+            buttonClassName={clsx(
+              'btn btn-ghost h-auto min-h-0 flex-nowrap font-normal',
+              ACTION_CLASS,
+            )}
+            toggleButton={
+              <>
+                <MdOutlineDelete className='fill-red-500' />
+                {_('Remove')}
+              </>
+            }
+          >
+            <div
+              className={clsx(
+                'delete-menu dropdown-content no-triangle relative!',
+                'border-base-300 bg-base-200! z-20 mt-1 max-w-[90vw] shadow-2xl',
+              )}
+            >
+              <MenuItem
+                noIcon
+                transient
+                label={_('Remove from Cloud & Device')}
+                onClick={onDelete}
+              />
+              {/* Offered only where a cloud-only removal means something: a
+                      third-party provider mirrors the library, so it would just
+                      re-upload the still-local book on its next sync (#5084). */}
+              {onDeleteCloudBackup && (
+                <MenuItem
+                  noIcon
+                  transient
+                  label={_('Remove from Cloud Only')}
+                  onClick={onDeleteCloudBackup}
+                  disabled={!book.uploadedAt || book.shelf === 'public'}
+                />
+              )}
+              <MenuItem
+                noIcon
+                transient
+                label={_('Remove from Device Only')}
+                onClick={onDeleteLocalCopy}
+                disabled={!book.downloadedAt && !book.absDownloadedAt}
+              />
+            </div>
+          </Dropdown>
+        )}
+        <Dropdown
+          label={_('More Actions')}
+          className='dropdown-bottom dropdown-center flex justify-center'
+          buttonClassName={clsx(
+            'btn btn-ghost h-auto min-h-0 flex-nowrap font-normal',
+            ACTION_CLASS,
+          )}
+          toggleButton={
+            <>
+              <MdMoreHoriz className='fill-base-content' />
+              {_('More')}
+            </>
+          }
+        >
+          <div
+            className={clsx(
+              'more-menu dropdown-content no-triangle relative!',
+              'border-base-300 bg-base-200! z-20 mt-1 max-w-[90vw] shadow-2xl',
+            )}
+          >
+            <MenuItem
+              noIcon
+              transient
+              label={_('Search on Goodreads')}
+              onClick={() => openExternalUrl(getGoodreadsSearchUrl(getBookGoodreadsQuery(book)))}
+            />
+            {onConvertAgain && (
+              <MenuItem noIcon transient label={_('Convert Again')} onClick={onConvertAgain} />
+            )}
+            {onShare && (
+              <MenuItem
+                noIcon
+                transient
+                label={_('Share Book')}
+                disabled={!shareEnabled}
+                tooltip={
+                  shareEnabled ? undefined : _('Sign in and make the book available to share it')
+                }
+                onClick={onShare}
+              />
+            )}
+            {onExport && (
+              <MenuItem
+                noIcon
+                transient
+                label={_('Export Book')}
+                disabled={!hasLocalFile}
+                tooltip={hasLocalFile ? undefined : _('Download the book to export it')}
+                onClick={onExport}
+              />
+            )}
+          </div>
+        </Dropdown>
+      </div>
+
       {onConvert && (
         <button
           type='button'

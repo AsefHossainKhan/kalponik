@@ -20,7 +20,7 @@ import {
 import { MdChevronLeft, MdChevronRight } from 'react-icons/md';
 import type { Book, BooksGroup } from '@/types/book';
 import type { BookshelfDefinition } from '@/types/bookshelf';
-import { bookshelfName } from '@/services/bookshelves/definitions';
+import { bookshelfName, DEFAULT_BOOKSHELF_ID } from '@/services/bookshelves/definitions';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useLibraryPagination } from '../hooks/useLibraryPagination';
 
@@ -81,14 +81,20 @@ export const bookshelfColumns = (width: number, auto: boolean, fixed: number) =>
             ? 4
             : 3
     : Math.max(1, Math.min(24, Math.floor(fixed || 3)));
+/** The section that takes the import tile: My books, where imports land, else the last one. */
+export const importSectionIndex = (sections: ShelfSection[]): number => {
+  const mine = sections.findIndex((s) => s.definition.id === DEFAULT_BOOKSHELF_ID);
+  return mine < 0 ? sections.length - 1 : mine;
+};
 export const buildBookshelfRows = (
   sections: ShelfSection[],
   columns: number,
   includeImport = false,
-): StreamRow[] =>
-  sections.flatMap((section, index) => {
+): StreamRow[] => {
+  const importIndex = importSectionIndex(sections);
+  return sections.flatMap((section, index) => {
     const hasImport =
-      includeImport && index === sections.length - 1 && section.definition.layout !== 'carousel';
+      includeImport && index === importIndex && section.definition.layout !== 'carousel';
     const rows: StreamRow[] = index
       ? [{ key: `${section.definition.id}:divider`, section, type: 'divider' }]
       : [];
@@ -111,6 +117,7 @@ export const buildBookshelfRows = (
       });
     return rows;
   });
+};
 const itemKey = (item: Book | BooksGroup) => ('hash' in item ? item.hash : item.id);
 
 /** A bounded horizontal window; vertical scrolling belongs only to the parent stream. */
@@ -424,10 +431,10 @@ export default function BookshelfStream({
                 return (
                   <p className='text-base-content/60 transform-wrapper px-4 py-8 text-sm sm:px-6'>
                     {definition.id === 'default'
-                      ? _('Your books live here. Only you can see them.')
+                      ? _('Books you add or download live here.')
                       : definition.id === 'public'
                         ? _(
-                            'No public books yet. Share one of yours from its menu and everyone here can read it.',
+                            'Nothing else to download. Books in the cloud that aren’t on this device show up here: yours, and the ones shared with everyone.',
                           )
                         : row.section.hideHeading
                           ? _('No books')
